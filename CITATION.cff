@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "Please cite the paper when using the result or the accompanying verification program."
 type: software
 title: "The bit cost of exact one-batch ridge unlearning"
-version: "v1.0.0"
+version: "1.0.1"
 date-released: "2026-12-28"
 authors:
   - family-names: Wu
@@ -18,13 +18,21 @@ contact:
     email: "qianpeng@student.unimelb.edu.au"
 repository-code: "https://github.com/zxcipo753/exact-ridge-regression-unlearning-certifiable-bounds"
 abstract: >-
-  We determine the leading precision cost of exact one-batch ridge
-  unlearning for bounded real data. For each fixed deletion of a quarter
-  of the rows, the entire updated state has the law of fresh training.
-  With dimension d at least two and sample size divisible by 4d, the
-  minimum persistent bit count for expected excess loss at most epsilon
-  is d(d+3)/4 times log2(1/epsilon), up to an additive term of order
-  d squared uniform in sample size, dimension and precision.
+  For any one request to delete floor(n/4) rows, the revised source
+  proves a minimum persistent cost of d(d+3)/4 times log2(1/epsilon)
+  plus O(d squared) bits, uniformly for d at least one, n at least 4d
+  and 0 < epsilon <= 1. The feature norm is at most sqrt(d), the
+  absolute response at most one and the Gram matrix divided by the
+  original n at most the identity. Expected excess empirical ridge
+  loss is at most epsilon. The batch is unknown at training time and
+  independent of training randomness. The updated state has exactly
+  the law of fresh training. Computation and real transition
+  probabilities are unrestricted. A separate scheme supports fixed
+  sequences with a bit bound independent of the number of requests
+  and the same marginal guarantee at each prefix. Without an external
+  counter, sufficiently long sequences require a strictly larger
+  precision coefficient at fixed dimension. The accompanying PDF
+  records the original release.
 keywords:
   - machine unlearning
   - ridge regression
@@ -41,6 +49,7 @@ preferred-citation:
       given-names: Qian
       orcid: "https://orcid.org/0009-0009-2486-2485"
       email: "qianpeng@student.unimelb.edu.au"
+  doi: "10.5281/zenodo.25747913"
   year: 2026
   month: 12
   version: "v1.0.0"

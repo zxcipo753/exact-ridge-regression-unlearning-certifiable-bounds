@@ -25,6 +25,7 @@
 \displaywidowpenalty=10000
 \newtheorem{theorem}{Theorem}
 \newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
 \newcommand{\R}{\mathbb R}
 \newcommand{\Z}{\mathbb Z}
 \newcommand{\E}{\mathbb E}
@@ -37,9 +38,9 @@
 \newcommand{\abs}[1]{\lvert #1\rvert}
 \newcommand{\ceil}[1]{\lceil #1\rceil}
 \DeclareMathOperator{\ut}{ut}
-\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\sv}{svec}
 \newcommand{\law}{\overset{\mathrm{law}}{=}}
-\newcommand{\dd}{\mathrm d}
+
 
 \title{\LARGE\bfseries The bit cost of exact one-batch ridge unlearning}
 \author{Peiwei Wu \and Qian Peng\thanks{Corresponding author. \href{mailto:qianpeng@student.unimelb.edu.au}{qianpeng@student.unimelb.edu.au}.}}
@@ -49,467 +50,529 @@
 \maketitle
 
 \begin{abstract}
-How many bits must a ridge learner keep if it may later have to delete a
-quarter of its sample? We require the updated state to have exactly the law
-of fresh training on the retained rows for each fixed deletion request.
-The learner may incur expected excess empirical loss $\eps$ at either
-sample size. For bounded real data with normalized Gram matrix at most
-the identity, $d\ge2$ and $4d\mid n$, we prove that the minimum persistent
-memory is
+The minimum persistent memory for ridge regression with any one
+deletion request of size $\lfloor n/4\rfloor$ is
 \[
   \frac{d(d+3)}4\log_2(1/\eps)+O(d^2)
 \]
-bits, uniformly in $d,n$ and $0<\eps\le1$. The lower bound uses a common
-set of deletions whose optimal responses distinguish both the curvature
-and the mean response. For the upper bound, a finite Fourier expansion
-implements subtraction of real statistics in distribution. A single
-modular linear form compresses the resulting random vector while preserving
-the deletion law. The result allows unrestricted computation.
+bits in the minimax sense, uniformly for $d\ge1$, $n\ge4d$
+and $0<\eps\le1$. The request is unknown at training time and fixed
+independently of the training coins. The entire updated state must have the law
+of fresh training, and the expected excess empirical loss is bounded
+by $\eps$ on each input at either size. We use real rows with $\norm{x}\le\sqrt d$, $\abs{y}\le1$
+and $\sum xx^\top\preceq nI$, a unit ridge penalty and the original
+denominator $n$ throughout. The updater sees only the state and the
+deleted rows and may use fresh coins. Computation and exact real
+transition probabilities are unrestricted. Common requests reveal
+both a symmetric inverse matrix and a freely varying mean response.
+Conversely, a single modular residue supports any one
+batch size. Its update uses a finite Fourier identity, and a
+spectral cutoff bounds prediction error using only second moments.
+For any deletion sequence fixed independently of all coins,
+a second construction achieves the fresh state law and the same
+loss guarantee at each prefix using at most
+$\ceil{D\log_2(\sqrt d/\eps)}+8D$ bits, where $D=d(d+3)/2$.
+For $n\ge\max\{8d,d/\eps\}$, supporting all such sequences without
+an external counter requires at least
+$((D+1)/2)\log_2(1/\eps)-O(D)$ bits.
 \end{abstract}
 
 \section{Introduction}
 
 Two samples can have the same ridge fit and respond differently to the
 same deletion. Take $d=2$ and $n=8$. In both samples include two copies
-of each of $(e_1,1)$ and $(e_1,-1)$, where $e_1$ is
-the first coordinate vector. Fill the other four positions with $(0,0)$
-in the first sample and $(e_1,0)$ in the second. Both fits are zero.
-Delete the two negatively labelled rows. Under the normalization below,
-the new fits are $e_1/5$ and $e_1/7$. The same deletion
-leaves the same right-hand side in the two normal equations, but the
-curvatures along $e_1$ differ.
+of each of $(e_1,1)$ and $(e_1,-1)$, where $e_1$ is the first coordinate
+vector. Fill the other four positions with $(0,0)$ in the first sample
+and $(e_1,0)$ in the second. Both fits are zero. Delete the two negatively
+labelled rows. Under the normalization below, the new fits are $e_1/5$
+and $e_1/7$. The right-hand sides of the new normal equations agree,
+but the curvatures along $e_1$ differ.
 
-Keeping the full normal equations solves the problem in real arithmetic.
-For example, Quan, Wu and Montana~\cite[Theorem~1]{quan} maintain exact
-sufficient statistics for a ridge head on frozen features. In our
-scalar-response setting the symmetric matrix and right-hand side have
-$D=d(d+3)/2$ distinct entries. Charging for bits changes the problem.
-Rounding the two totals
-in a subtraction separately can change even the last retained digit.
-For instance, rounding $0.6$ and $0.4$ to the nearest integers and
-subtracting gives $1$, whereas rounding their difference gives $0$.
-An arbitrarily small discrepancy in prediction can therefore coexist with
-different state laws.
+Keeping the full normal equations resolves this ambiguity in real
+arithmetic. For example, Quan, Wu and Montana~\cite[Theorem~1]{quan}
+maintain exact sufficient statistics for a ridge head on frozen
+features. With scalar responses the count is
+$D=d(d+1)/2+d$ real numbers. How much of that information must survive
+at finite precision? And how can a finite state reproduce the law of
+retraining when the deleted rows have arbitrary real entries?
+Rounding two totals before subtraction can change even the last retained
+digit. Rounding $0.6$ and $0.4$ to integers and subtracting gives $1$,
+whereas rounding their difference gives $0$.
 
-We ask how much memory suffices when the ridge objective may be
-approximated but the retraining law must hold exactly. We prove that the leading
-term is $(D/2)\log_2(1/\eps)$ bits for an expected excess loss of
-$\eps$. The additive error is bounded by an absolute constant times
-$D$, uniformly in sample size and dimension.
+For deletion of a quarter of the sample we show that the cost per
+coordinate, averaged over the $D$ entries, is
+$\tfrac12\log_2(1/\eps)+O(1)$ bits for expected excess loss $\eps$.
+Three choices keep the remainder bounded per coordinate.
+We vary the \emph{mean of the optimal responses} independently of the
+inverse matrix. In these coordinates the answers to common requests
+form an isometric copy of a Euclidean parameter set after scaling.
+For the upper bound we encode random grid points by an additive map
+that is injective on a ball. The state update is exact in law
+regardless of how often the grid point falls outside the ball. Finally, prediction discards only unstable
+eigendirections. This lets us control the noise on each fixed vector
+without taking a maximum over directions inside an expectation.
+
+What changes if the learner has to keep accepting requests? If the
+updater sees no external clock, repeating an identical batch makes
+its state evolve as a homogeneous Markov chain. Possible final
+requests let us estimate both the progress of that chain and the
+sample parameters transverse to its motion. Section~\ref{sec:sequence}
+uses this observation to separate long sequences from one batch at
+fixed $d$. It also gives a bound independent of the sequence length
+by encoding the unused mass of each statistic in a Poisson mean.
 
 \subsection{Model and main result}\label{sec:model}
 
-Fix integers $d\ge2$ and $n\in4d\mathbb N$ with $n>0$. Each row
-$(x,y)\in\R^d\times\R$ satisfies $\norm{x}\le\sqrt d$ and $\abs{y}\le1$.
-Rows may repeat. For \emph{every} submultiset $T$, including a deletion
-batch, define
+Fix integers $d,n\ge1$. A row $(x,y)\in\R^d\times\R$ satisfies
+$\norm{x}\le\sqrt d$ and $\abs{y}\le1$. Rows may repeat. For every
+submultiset $T$, including a deletion batch, put
 \[
   A_T=\frac1n\sum_{(x,y)\in T}xx^\top,\qquad
   b_T=\frac1n\sum_{(x,y)\in T}xy,\qquad
   c(T)=(\ut(A_T),b_T).
 \]
 Here $\ut$ lists the upper triangle, including the diagonal, in a fixed
-order. The denominator is always the original $n$. A training sample
-$S$ is admissible if its size is $n$ or $3n/4$ and $A_S\preceq I$.
-Every retained sample obtained by removing $n/4$ rows from an admissible
-full sample is admissible. The objective and its unique minimizer are
+order. A training sample $S$ of size at most $n$ is admissible if
+$A_S\preceq I$. Every submultiset is then admissible. The objective and
+its unique minimizer are
 \[
   f_S(w)=\frac12\norm{w}^2+\frac1{2n}\sum_{(x,y)\in S}(y-x^\top w)^2,
   \qquad w_S=(I+A_S)^{-1}b_S .
 \]
+The denominator is always the original $n$, even for the empty sample.
 
 A learner $\cL_m$ on $m$ rows returns a random state in a common alphabet
 $\mathcal Z$ of size at most $2^B$. A deterministic function
-$\pi\colon\mathcal Z\to\R^d$ gives the prediction vector. All information
+$\psi\colon\mathcal Z\to\R^d$ gives the prediction vector. All information
 carried from training to prediction or deletion counts toward $B$,
-including any saved randomness. The algorithms and the parameters
-$d,n,\eps$ are public and independent of the sample. We allow arbitrary
-temporary storage, computation and exact real transition probabilities.
-The two training laws may depend on $m$.
+including saved randomness. The algorithms and parameters are public
+and independent of the data. We allow arbitrary temporary storage,
+computation and exact real transition probabilities.
 
-For each admissible full $S$ and each fixed submultiset $F\subseteq S$ of
-size $n/4$, the updater receives only the old state, $F$ and fresh
-randomness. We require
+For a specified batch size $1\le k\le n$, consider each admissible full
+sample $S$ and each fixed submultiset $F\subseteq S$ of size $k$.
+The learner receives $S$ without knowing which $F$ will be requested.
+The updater receives only the old state, $F$ and fresh randomness.
+We require
 \begin{equation}\label{eq:law}
-   U(\cL_n(S),F)\ \law\ \cL_{3n/4}(S\setminus F).
+   U(\cL_n(S),F)\ \law\ \cL_{n-k}(S\setminus F).
 \end{equation}
-The equality holds on the entire alphabet, averaging over the training
-and update coins. The batch can depend on the data and is fixed
-independently of the training coins. For every admissible $S$ at either
-size $m$, we also require
-\[
-  \E\big[f_S(\pi(\cL_m(S)))-f_S(w_S)\big]\le\eps.
-\]
-Let $B^*(d,n,\eps)$ be the least nonnegative integer $B$ for which these
-requirements hold.
+This is equality on the entire alphabet, averaging over training and
+update coins. The batch may depend on the data and is fixed independently
+of the training coins. The training laws may depend on the sample size.
+For every admissible $S$ of size $m\in\{n,n-k\}$ we require
+\begin{equation}\label{eq:utility}
+  \E\big[f_S(\psi(\cL_m(S)))-f_S(w_S)\big]\le\eps.
+\end{equation}
+Let $B_k^*(d,n,\eps)$ be the least nonnegative integer $B$ satisfying
+these requirements with $k$ public. Let $B_{\rm all}^*$ denote the cost
+of a single scheme that works for every $k$ without advance knowledge
+of the batch size. In both definitions there is only one update from
+a full sample. Section~\ref{sec:sequence} treats fixed sequences
+separately.
 
 \begin{theorem}\label{thm:main}
-For every integer $d\ge2$, every positive multiple $n$ of $4d$ and
-$0<\eps\le1$, put $D=d(d+3)/2$ and $L=(D/2)\log_2(1/\eps)$. Then
+Let $d\ge1$, $n\ge4d$, $k=\lfloor n/4\rfloor$ and $0<\eps\le1$. Write
+$M=d(d+1)/2$, $D=M+d$ and $L=(D/2)\log_2(1/\eps)$. Then
 \begin{equation}\label{eq:main}
-  \ceil{L}-15D\ \le\ B^*(d,n,\eps)\ \le\ \ceil{L}+22D .
+  \ceil{L}-8D\ \le\ B_k^*(d,n,\eps)\ \le\ B_{\rm all}^*(d,n,\eps)
+  \ \le\ \ceil{L}+6D .
 \end{equation}
+If $4d\mid n$, the lower bound improves to $\ceil{L}-7D$.
+The upper bound on $B_{\rm all}^*$ holds for every $n\ge1$.
 \end{theorem}
 
-The leading coefficient is sharp. The bounds leave the additive term
-undetermined. Exactness refers to the law of a randomized learner whose
-prediction is allowed the stated loss. In particular, the learner need
-not output the real minimizer exactly.
+The coefficient is sharp as precision increases. The additive term
+remains undetermined. Section~\ref{sec:lower} gives a batch-dependent
+lower bound. In particular the same coefficient holds even for a
+singleton when $n\ge3d$ is fixed, with an offset that can depend on $n$.
+The equality in~\eqref{eq:law} refers to retraining the randomized
+learner. Its prediction may differ from the real minimizer.
 
-\paragraph{Comparison with ordinary training.}
+\paragraph{Ordinary training and the zero-bit threshold.}
 Write $A=A_S$, $b=b_S$ and $w_*=w_S$. Cauchy--Schwarz gives
-$\abs{u^\top b}^2\le (u^\top A u)\sum_{S}y^2/n\le\norm{u}^2$.
-Thus $\norm{w_*}\le\norm{b}\le1$. Completing the square gives
+$bb^\top\preceq A\preceq I$, since $\sum_S y^2/n\le1$. Thus
+$\norm{b}\le1$ and $w_*w_*^\top\preceq (I+A)^{-1}A(I+A)^{-1}
+\preceq I/4$, so $\norm{w_*}\le1/2$. Completing the square gives
 \begin{equation}\label{eq:loss}
   \tfrac12\norm{w-w_*}^2
   \le f_S(w)-f_S(w_*)
   =\tfrac12(w-w_*)^\top(I+A)(w-w_*)
   \le\norm{w-w_*}^2 .
 \end{equation}
-Without the deletion requirement it suffices to store the index of a
-nearest point to $w_*$ in a public $\sqrt\eps$-net of the unit ball.
-A maximal $\sqrt\eps$-separated subset is such a net. Disjoint open
-balls of radius $\sqrt\eps/2$ around its points lie in the ball of radius
-$1+\sqrt\eps/2$. Hence $\ceil{d\log_2(1+2/\sqrt\eps)}$ bits suffice.
-The difference between this linear dependence on $d$ and the quadratic
-coefficient in~\eqref{eq:main} already arises with a single request.
+The constant zero predictor with a single state works for $\eps\ge1/4$.
+Conversely, the two full samples consisting entirely of $(e_1,1)$ or
+entirely of $(e_1,-1)$ have optima $\pm e_1/2$ and curvature two along
+$e_1$. Any fixed prediction incurs excess at least $1/4$ on one of them.
+
+Without deletion a public $\sqrt\eps$-net of the half-unit ball
+suffices. A maximal $\sqrt\eps$-separated set gives such a net. Disjoint open
+balls of radius $\sqrt\eps/2$ fit inside the ball of radius
+$(1+\sqrt\eps)/2$. Conversely, every point $tu$ with $\norm{u}=1$ and
+$0\le t\le1/2$ is the optimum on $n$ copies of $(u,2t)$. Some state
+must predict within $\sqrt{2\eps}$ of each such point. Comparing volumes
+in both directions gives a precision cost of
+$(d/2)\log_2(1/\eps)+O(d)$ bits. One batch therefore adds
+$(M/2)\log_2(1/\eps)+O(D)$ bits in the setting of Theorem~\ref{thm:main}.
 
 \subsection{Related work}
 
-Ullah et al.~\cite[Definition~1 and Remark~1]{ullah} formulate exact
-unlearning as equality in distribution of the model together with its
-metadata. They use stability and coupling to study the cost of updating
-a learner. Cherapanamjeri et al.~\cite{space} study the bits needed to
-test realizability after deletions. Their central memory lower bounds
-show that even a hypothesis class of bounded VC dimension can require
-space linear in sample size. Here the task is to approximate a strongly
-convex objective on every input. The updater has access to the stored state and the deleted rows.
+Ullah et al.~\cite[Definition~1 and Remark~1]{ullah} require equality
+in law of the model together with its metadata for a one-record change.
+Cherapanamjeri et al.~\cite{space} study realizability after deletions.
+Even a class of bounded VC dimension can require central space linear
+in sample size. Here we measure empirical optimization error on each
+input. Training workspace is unrestricted, a distinction from the
+one-pass linear-system lower bound of Dagan, Kur and
+Shamir~\cite[Theorem~10]{stream}.
 
-Space lower bounds for regression also arise without deletions.
-Dagan, Kur and Shamir~\cite[Theorem~10]{stream} prove a quadratic memory
-lower bound for one-pass approximate solution of consistent linear
-systems in random order. Our training process has unlimited workspace.
-A closer comparison is the finite-bit continuation problem of
-Alvarez~\cite[Theorem~6]{alvarez}. On a zero-prediction family, the
-average squared scalar error after a random addition and a random query
-has order $d^{-1}2^{-2B/m_d}$ at fixed family parameters, where
-$m_d=d(d+1)/2$. That family isolates the matrix degrees of freedom.
-Our deletion requests make both the matrix and a $d$-dimensional mean
-response observable. The loss in~\eqref{eq:loss} measures the full
-vector, and the lower bound must hold for randomized updates even though
-only a separate expectation is prescribed for each batch.
+\paragraph{Ridge deletion with a fixed input grid.}
+The closest comparison in the offline memory model is
+\cite[Theorem~1 and Proposition~15]{remember}. The decoder there also
+gets the deleted rows. For unit-bounded features on a dimension-dependent
+grid, the objective uses the retained count and penalty
+$0<\lambda\le1$.
+Over $d\le n\le3d$ and deletions of at most a third, the additive
+utility problem with pointwise success probability $2/3$ costs
+$d\min\{d,(\lambda\eps^{1/3})^{-1}\}$ bits up to a logarithmic
+factor for sufficiently large even $d$ and small $\eps$. At sufficiently
+high precision the fixed-grid cost saturates at $\Theta(d^2\log d)$
+for $1/(2d)\le\lambda\le1$ under the precision condition of
+Proposition~15 in that work. Its Theorem~17 also gives a utility bound
+for bounded real inputs and small deletion fractions at $\lambda=1/4$.
+These results do not require equality of state laws. Our trace budget
+can grow with $d$, the denominator stays fixed, and the continuum of
+inputs precludes saturation. Indeed, with $m>0$ rows, changing to
+$x'=x/\sqrt d$, $w'=\sqrt d\,w$ and multiplying $f_S$ by $2n/m$
+gives mean squared loss with penalty $n/(md)$ and rescales the
+excess tolerance by $2n/m$.
 
-Several other storage questions turn on what the updater has to
-reproduce. The public abstract of an anonymous
-submission~\cite{curvature} describes a trade-off between cached curvature
-and a message sent after a request to reconstruct a fixed retraining procedure. Jayraj, Sahoo and Mittal~\cite[Theorem~2]{curation}
-study the private information needed to recover exact ridge outputs
-on a family with a data selection rule. Tavory et al.~\cite[Proposition~1]{qss}
-obtain exact instance deletion by subtracting additive accumulators
-under a fixed quantization scheme. In our setting the learner can choose
-its own law, the input moments range over a continuum, and no later
-message supplements the deleted rows.
+\paragraph{What future requests reveal.}
+Radi\'c, Singhal and Sanyal~\cite[Proposition~4.6]{radic} give a
+one-hot ridge family with zero original predictor and a mutual
+information lower bound for singleton deletions.
+The ridge family in~\cite[Theorem~C.3]{curvature} fixes the original
+predictor and allows a message after the request. With no such message,
+its cost for uniform parameter error $\eta$ is
+$M\log_2(1/\eta)+O(M\log d)$ at fixed family parameters.
+For exact continuation under additions, Alvarez~\cite[Theorem~1]{alvarez}
+already obtains $D$ continuous state coordinates for scalar ridge
+regression. The finite-bit result~\cite[Theorem~6]{alvarez} studies
+a random addition and scalar query on a zero-prediction family. The average squared error has order
+$d^{-1}2^{-2B/M}$ at fixed family parameters. These results already
+expose matrix information. In the finite-bit deletion problem we
+make all $d$ response coordinates vary alongside that matrix, measure
+the full vector under marginal expected loss and match the resulting
+bound to within $O(D)$ bits with exact state updates.
 
-\paragraph{Proof strategy.}
-Section~\ref{sec:lower} uses the average of the responses as a free
-parameter. This choice prevents a cancellation in the inverse estimate.
-Section~\ref{sec:state} constructs the random state in two steps.
-A trigonometric polynomial gives the exact update identity, and a
-linear map that is injective on a ball lets us pay for the volume of the
-ball instead of a box around it. Section~\ref{sec:risk} bounds the
-matrix error in operator norm. This last estimate is needed to keep the
-precision cost within $O(D)$ bits of the lower bound.
-
-\section{Two geometric estimates}\label{sec:tools}
-
-We use $\norm{\cdot}$ for Euclidean norm and $\norm{\cdot}_{\op}$ and
-$\norm{\cdot}_F$ for operator and Frobenius norms. Let $v_k$ denote the
-volume of the Euclidean unit ball in $\R^k$. Integrating
-$\exp(-k\norm{x}^2/2)$ over this ball and then over the full space gives
-$v_k\le(2\pi e/k)^{k/2}\le(5/\sqrt k)^k$. Unit cubes centered at the
-integer points of a ball of radius $a$ have disjoint interiors and lie
-in the concentric ball of radius $a+\sqrt k/2$. The number of such
-points is consequently at most
-\begin{equation}\label{eq:count}
-  \big[5(a/\sqrt k+1/2)\big]^k
-  \le \big[10\max(1,a/\sqrt k)\big]^k .
-\end{equation}
-
-\begin{lemma}\label{lem:net}
-Let $Y$ be a real symmetric $k\times k$ matrix whose entries on and
-above the diagonal are independent, symmetric in law about zero and
-bounded in absolute value by $u>0$. Then, for $t>0$,
-\begin{equation}\label{eq:net}
-  \Pr\{\norm{Y}_{\op}\ge t\}\le 2\cdot 9^k\exp(-t^2/(16u^2)).
-\end{equation}
-\end{lemma}
-\begin{proof}
-For a unit vector $v$, the sum of squared coefficients in the expansion
-of $v^\top Yv$ over independent entries is
-$\sum_i v_i^4+4\sum_{i<j}v_i^2v_j^2\le2$. Symmetry and
-$\cosh x\le\exp(x^2/2)$ imply
-$\E\exp(\lambda v^\top Yv)\le\exp(\lambda^2u^2)$.
-Exponential Markov bounds with $\lambda=\pm a/(2u^2)$ give
-$\Pr\{\abs{v^\top Yv}\ge a\}\le2\exp(-a^2/(4u^2))$.
-
-A maximal $1/4$-separated subset of the unit sphere is a $1/4$-net of
-size at most $9^k$, by packing balls of radius $1/8$ in the ball of
-radius $9/8$. Replacing a maximizing unit vector by a net point changes
-the quadratic form by at most $2(1/4)\norm{Y}_{\op}$. A union bound
-with $a=t/2$ proves~\eqref{eq:net}.
-\end{proof}
+Jayraj, Sahoo and Mittal~\cite[Theorem~2]{curation} count private bits
+for exact rational ridge outputs after data selection. Tavory et
+al.~\cite[Proposition~1]{qss} obtain instance deletion by subtracting
+accumulators with a schema trained independently of the deletable
+examples. Our construction operates directly on continuously varying
+totals and requires no information from the retained rows at update time.
 
 \section{What a deletion can reveal}\label{sec:lower}
 
-We prove the lower bound in Theorem~\ref{thm:main}. Split the sample
-into a variable half and a common half. All requests remove rows from
-the common half. Thus the request itself carries no information about
-the variable half. Which features of that half must the state retain?
+We first state the lower bound for a range of batch sizes. All requests in
+the proof draw from a common part of the sample. Their contents give
+the updater no information about the variable part.
 
-\subsection{Realizing a family of normal equations}
+\begin{proposition}\label{prop:batch}
+Suppose $d\ge1$, $n\ge3d$, $1\le k\le n-2d$ and $\eps>0$. For $k\ge d$, put
+\[
+ \ell=\left\lfloor\frac{\min\{k,(n-k)/2\}}{d}\right\rfloor,\qquad
+ r=\lfloor(n-k)/d\rfloor-\ell,\qquad
+ \alpha=\ell d/n,\quad \beta=rd/n .
+\]
+Set $R=9\alpha\beta/100$.
+For $k<d$, put $\ell=1$, $r=\lfloor n/d\rfloor-2$,
+$\alpha=d/n$, $\beta=rd/n$, and set
+$R=(\alpha\beta/20)\sqrt{k/d}$.
+In both cases take $G=\beta/16$. Then
+\begin{equation}\label{eq:volume}
+  2^{B_k^*}\ge
+    \left(\frac{R}{\sqrt{2\eps}}\right)^M
+    \left(\frac{G}{\sqrt{2\eps}}\right)^d .
+\end{equation}
+The lower bound also holds for any scheme that guarantees expected
+excess loss at most $\eps$ after each fixed request, even without
+requiring equality in law.
+\end{proposition}
 
-Choose a real symmetric matrix $A_0$ and a vector $g$ independently in
-the ranges
+For $n\ge4d$ and $k=\lfloor n/4\rfloor$ we have
+$\ell=\lfloor n/(4d)\rfloor$, $1/8\le\alpha\le1/4$ and
+$\beta\ge3/4-d/n-\alpha\ge3/4-2\alpha$.
+The concave quadratic $\alpha(3/4-2\alpha)$ equals $1/16$ at both
+endpoints. Thus $G\ge R\ge9/1600>\sqrt2/256$. Taking logarithms
+in~\eqref{eq:volume} and using integrality gives the lower bound
+in~\eqref{eq:main}. If $4d\mid n$, then $\alpha=1/4$, $\beta=1/2$
+and $R=9/800>\sqrt2/128$, giving the stronger bound.
+More generally the offset is
+$O(D)$ whenever $k\ge d$ and the two row fractions $\alpha,\beta$
+are bounded below by absolute constants. At the other extreme,
+for $k=n$ it suffices to store an ordinary predictor and reset the
+state to the code for zero. The net can be chosen to include zero.
+
+\subsection{A cover from marginal accuracy}\label{sec:cover}
+
+For a finite list of common requests $F_i$, let $W_i$ be the optimal
+retained predictor and use the norm
+$\norm{W}_{\av}^2=\E_i\norm{W_i}^2$ with $i$ uniform on the list.
+Each state $z$ defines a deterministic array
+$V_i(z)=\E[\psi(U(z,F_i))]$ over fresh coins. For any one sample
+in the family, write $Z=\cL_n(S)$. By conditional Jensen and
+\eqref{eq:loss},
+\begin{equation}\label{eq:jensen}
+ \E\norm{V(Z)-W}_{\av}^2
+ \le \E_i\E\norm{\psi(U(Z,F_i))-W_i}^2\le2\eps .
+\end{equation}
+The last inequality follows from~\eqref{eq:law} and~\eqref{eq:utility},
+or directly from marginal accuracy. The law of $Z$ is the same for
+every summand. Some $V(z)$ is therefore within $\sqrt{2\eps}$ of $W$.
+The arrays form a cover of size at most $2^B$, without a simultaneous
+success event or a second update.
+
+\paragraph{Passing the cover to parameters.}
+Suppose $W$ depends continuously on a parameter $x$ in a compact
+Euclidean set and $\norm{x-x'}\le\norm{W(x)-W(x')}_{\av}$.
+The preimage of each closed ball of radius $\rho$ lies in a ball of
+the same radius, even if its center is not a response.
+Indeed, for a nonempty preimage take its smallest enclosing ball,
+of radius $r$. Its center lies in the convex hull of the contact
+points. Otherwise strict separation gives a direction that decreases
+all contact distances, and by compactness a small step reduces the
+maximum distance. Thus some random contact point $X$ has mean at
+the center. For an independent copy $X'$ and the original response
+ball center $V$, we have
+\[
+ r^2=\tfrac12\E\norm{X-X'}^2
+ \le\tfrac12\E\norm{W(X)-W(X')}_{\av}^2
+ \le\E\norm{W(X)-V}_{\av}^2\le\rho^2 .
+\]
+We use this observation for both a linear isometry and a nonlinear
+response map below.
+
+\subsection{Realizing the normal equations}
+
+In both regimes $r,\ell\ge1$ and $2\alpha+\beta\le1$.
+Take $\ell$ copies of each of $(\sqrt d\,e_i,\pm1)$, $1\le i\le d$,
+as common rows. They contribute $(2\alpha I,0)$. Reserve $rd$ rows
+for variable moments $(A_0,b_0)$ with
 \begin{equation}\label{eq:family}
-  \tfrac18 I\preceq A_0\preceq\tfrac14 I,\qquad
-  \norm{g}\le\tfrac16,\qquad
-  H=\tfrac54 I+A_0,\qquad b_0=Hg .
+   (\beta/64)I\preceq A_0\preceq\beta I,\qquad
+   \norm{b_0}\le\beta/8 .
 \end{equation}
-The factor $5/4$ accounts for the ridge penalty and the part of the
-common sample that will remain. We will see that $g$ is the average
-optimal response over the requests. First we realize $(A_0,b_0)$ as
-the moments of $n/2$ legal rows.
+Fill the remaining positions with $(0,0)$. The total Gram matrix is
+at most $I$.
 
-Since $\norm{H}_{\op}\le3/2$, we have $\norm{b_0}\le1/4$ and
-$v=A_0^{-1/2}b_0$ satisfies $\norm{v}\le1/\sqrt2$. Choose an
-orthonormal basis $(u_i)_{i=1}^d$ with
-$u_i^\top v=\norm{v}/\sqrt d$ for all $i$. This is possible by an
-orthogonal change of coordinates taking $v$ to a constant vector of the
-same norm. When $v=0$ any basis works. Take $n/(2d)$ copies of each row
+To realize~\eqref{eq:family}, let $v=A_0^{-1/2}b_0$, so
+$\norm{v}\le\sqrt\beta$. Rotate an orthonormal basis $(u_i)$ so that
+$u_i^\top v=\norm{v}/\sqrt d$ for all $i$, using any basis if $v=0$.
+Take $r$ copies of each row
 \[
-   x_i=\sqrt{2d}\,A_0^{1/2}u_i,\qquad
-   y_i=\sqrt{2d}\,u_i^\top v .
+  x_i=\sqrt{d/\beta}\,A_0^{1/2}u_i,\qquad
+  y_i=\sqrt{d/\beta}\,u_i^\top v .
 \]
-We have $\norm{x_i}^2\le d/2$ and $\abs{y_i}=\sqrt2\norm{v}\le1$.
-The identity $\sum_i u_i u_i^\top=I$ gives
-$\sum_i x_i x_i^\top/(2d)=A_0$ and $\sum_i x_i y_i/(2d)=b_0$.
+These rows have $\norm{x_i}\le\sqrt d$ and $\abs{y_i}\le1$.
+Their moments are $(A_0,b_0)$ by $r/n=\beta/d$ and
+$\sum_i u_i u_i^\top=I$.
 
-For the common half take $n/(4d)$ copies of each of the $2d$ rows
-$(\sqrt d\,e_i,+1)$ and $(\sqrt d\,e_i,-1)$, where $e_i$ are the
-standard basis vectors. These rows contribute $(I/2,0)$. In particular
-the full Gram matrix is bounded above by $3I/4$. The condition $4d\mid n$
-makes both multiplicities integral.
+\subsection{A full set of signs when \texorpdfstring{$k\ge d$}{k is at least d}}
 
-\subsection{A fixed family of deletion requests}
+For a sign vector $\sigma$, delete all $\ell$ copies with label
+$-\sigma_i$ at coordinate $i$ for every $i$. Include $k-\ell d$ zero
+rows in the request. There are enough since $rd+\ell d\le n-k$.
+Take signs with $\E\sigma=0$ and $\E\sigma\sigma^\top=I$.
+At most $4d$ requests suffice. Indeed, start with
+$C_1=[1]$ and form
+$C_{2a}=\left(\begin{smallmatrix}C_a&C_a\\ C_a&-C_a\end{smallmatrix}\right)$.
+For the least power of two $a\ge d$, use the rows of the first $d$
+columns of $C_a$ and their negatives. Induction gives
+$C_a^\top C_a=aI$.
 
-Set $a=2^{\ceil{\log_2 d}}$. Starting with $C_1=[1]$, form the sign
-matrices
-\[
-   C_{2r}=\begin{pmatrix}C_r&C_r\\ C_r&-C_r\end{pmatrix}.
-\]
-Induction gives $C_a^\top C_a=aI$. Let $\sigma_j^\top$ be row $j$ of
-the first $d$ columns of $C_a$. Then
-$a^{-1}\sum_{j=1}^a\sigma_j\sigma_j^\top=I_d$, also when $a>d$.
-
-For each $j$ and $\tau\in\{-1,1\}$, let $F_{j,\tau}$ consist of all
-common copies with label $-\tau\sigma_{j,i}$ in coordinate $i$, for
-$i=1,\ldots,d$. Each request deletes $n/4$ rows. The remaining common
-rows contribute $I/4$ and $\tau\sigma_j/(4\sqrt d)$. Consequently, with
-$T=H^{-1}$, the retained optima are
+The remaining common rows contribute $(\alpha I,\alpha\sigma/\sqrt d)$.
+Write
 \begin{equation}\label{eq:answers}
-   W_{j,\tau}
-     =T\left(b_0+\frac{\tau}{4\sqrt d}\sigma_j\right)
-     =g+\frac{\tau}{4\sqrt d}\,T\sigma_j .
+ H=(1+\alpha)I+A_0,\qquad T=H^{-1},\qquad
+ W_\sigma=g+\frac{\alpha}{\sqrt d}T\sigma,\qquad g=T b_0 .
 \end{equation}
-Averaging signed pairs gives $g$. Taking their differences determines
-$T$ because the $\sigma_j$ span $\R^d$.
-
-For an array $V$ of vectors set
-$\norm{V}_{\av}^2=(2a)^{-1}\sum_{j,\tau}\norm{V_{j,\tau}}^2$.
-For two parameter choices, write $\Delta$ for the first value minus
-the second. The signs cancel the cross term in the squared distance.
-Column orthogonality then gives
+Choose $g$ freely in the ball of radius $\beta/16$. Then $b_0=Hg$
+satisfies~\eqref{eq:family} since $H\preceq2I$. Averaging over signs cancels
+the cross term. For the difference $\Delta$ between any two parameter
+choices this yields an identity, analogous to the metric comparison
+in~\cite[Lemma~15]{alvarez}.
 \begin{equation}\label{eq:inverse}
   \norm{\Delta W}_{\av}^2
-  =\norm{\Delta g}^2+\frac{\norm{\Delta T}_F^2}{16d}
-  \ge\norm{\Delta g}^2+\frac{\norm{\Delta A_0}_F^2}{81d}.
+  =\norm{\Delta g}^2+\frac{\alpha^2}{d}\norm{\Delta T}_F^2 .
 \end{equation}
-Indeed, $H(T-T')H'=H'-H$ and both factors flanking $T-T'$ have
-operator norm at most $3/2$. For
-$\theta=(\ut(A_0)/\sqrt d,g)\in\R^D$ it follows that
-$\norm{\theta-\theta'}\le9\norm{W-W'}_{\av}$.
+Here $\norm{\cdot}_F$ is the Frobenius norm. In particular the map
+from $(\alpha\sv(T)/\sqrt d,g)$ to the array is a linear isometry,
+where $\sv$ multiplies the off-diagonal entries of $\ut$ by $\sqrt2$.
+The cover in Section~\ref{sec:cover} therefore passes to these
+parameters with radius $\sqrt{2\eps}$.
 
 \paragraph{Why use the mean response?}
-Although $b_0$ can be recovered exactly from noiseless answers, its
-recovery can be poorly conditioned. Take $e=e_1$ and
-\[
- A_0=I/8,\qquad A'_0=(I+ee^\top)/8,\qquad g=g'=e/6 .
-\]
-Along $e$ the eigenvalues of $H$ and $H'$ are $11/8$ and $3/2$.
-Thus $b_0=(11/48)e$, $b'_0=e/4$ and $T-T'=(2/33)ee^\top$.
-Equation~\eqref{eq:inverse} gives
-\[
-   \norm{\Delta W}_{\av}^2=\frac1{4356d},\qquad
-   \frac{\norm{\Delta W}_{\av}^2}{\norm{\Delta b_0}^2}=\frac{64}{121d}.
-\]
-No positive absolute constant can multiply $\norm{\Delta b_0}^2$
-in a uniform lower bound of this kind. The parameters $(A_0,g)$
-retain all $D$ degrees of freedom and separate the two effects in the
-average squared distance.
+The raw right-hand side can be poorly conditioned. Take $4d\mid n$,
+$k=n/4$, $e=e_1$, $A_0=I/8$, $A'_0=(I+ee^\top)/8$ and $g=g'=e/32$.
+Along $e$ the eigenvalues of $H,H'$ are $11/8,3/2$. Thus
+$\norm{\Delta b_0}=1/256$ while $T-T'=(2/33)ee^\top$ and
+$\norm{\Delta W}_{\av}^2=1/(4356d)$. No uniform positive coefficient
+of $\norm{\Delta b_0}^2$ is possible in~\eqref{eq:inverse}.
 
-\subsection{A cover from marginal accuracy}
+\subsection{Volume in the response coordinates}
 
-For a state $z\in\mathcal Z$ define a deterministic array by
+Let $v_p$ be the volume of the Euclidean unit ball in $\R^p$ and
+$\norm{\cdot}_{\op}$ the operator norm.
+A ball of fixed Frobenius radius would lose order $M\log d$ bits.
+Alvarez~\cite[Lemma~16]{alvarez} uses a net to retain a constant
+fraction of a much larger ball. Here we estimate the volume directly
+by Gaussian comparison. Volume on symmetric matrices is taken in
+the orthonormal $\sv$ coordinates.
+
+\begin{lemma}\label{lem:volume}
+The operator norm ball of radius $b>0$ in real symmetric matrices
+of order $d$ has volume at least $v_M(5b\sqrt d/12)^M$.
+\end{lemma}
+\begin{proof}
+Let $Y$ be uniform on the Frobenius unit sphere. By polar integration
+the volume is $v_M b^M\E\norm{Y}_{\op}^{-M}$. By Jensen it suffices
+to show $\sqrt d\,\E\norm{Y}_{\op}\le12/5$. This follows from
+$\norm{Y}_{\op}\le1$ when $d\le5$.
+
+For $d\ge6$ let $\sv(Q)$ be standard Gaussian. Compare the centered
+Gaussian processes indexed by unit $u$ and $\tau=\pm1$,
 \[
- V_{j,\tau}(z)=\E\big[\pi(U(z,F_{j,\tau}))\big],
+ X_{u,\tau}=\tau u^\top Qu,\qquad
+ Z_{u,\tau}=\sqrt2\,g^\top u+\tau z ,
 \]
-where the expectation is over fresh coins. These arrays are the same
-for the entire family because the requests are common. Let $S_\theta$
-be one realization of each parameter and $Z=\cL_n(S_\theta)$. By
-\eqref{eq:law} and~\eqref{eq:loss} the expected squared error of each
-updated vector is at most $2\eps$. Applying Jensen's inequality
-conditional on $Z$ and averaging gives
-\begin{equation}\label{eq:jensen}
- \E\norm{V(Z)-W(\theta)}_{\av}^2
- \le \frac1{2a}\sum_{j,\tau}
-     \E\norm{\pi(U(Z,F_{j,\tau}))-W_{j,\tau}(\theta)}^2
- \le 2\eps .
+where $g$ is a standard Gaussian vector and $z$ a standard Gaussian
+scalar, with $Q,g,z$ mutually independent. For $c=u^\top v$ and
+signs $\tau,\sigma$, the
+increment variances are $2-2\tau\sigma c^2$ and
+$4(1-c)+(\tau-\sigma)^2$, respectively. The former is no larger,
+both for equal and for opposite signs.
+
+For completeness, the Sudakov--Fernique comparison used here follows
+by restricting to a finite index set and interpolating
+$W=\sqrt{1-t}\,X+\sqrt t\,Z$. Put
+$F(w)=a^{-1}\log\sum_i\exp(aw_i)$ with $a>0$ and $p_i=\partial_i F(W)$.
+Differentiating for $0<t<1$ and integrating by parts in the independent
+Gaussian coordinates of $\sv(Q),g,z$ gives
+\[
+ \frac{\mathrm d}{\mathrm dt}\E F(W)
+ =\frac a4\sum_{i,j}\E[p_i p_j]\,
+ \big(\E(Z_i-Z_j)^2-\E(X_i-X_j)^2\big)\ge0 .
+\]
+Indeed the Hessian is $a(\operatorname{diag}(p)-pp^\top)$, contracted
+with half the covariance difference. Let $a\to\infty$, then take
+increasing finite sets dense in the index set. Continuity and domination
+by $\norm{Q}_F+\sqrt2\norm{g}+\abs{z}$ justify the limit. Thus
+\[
+ \E\norm{Q}_{\op}=\E\sup X\le\E\sup Z
+ \le\sqrt{2d}+\sqrt{2/\pi}.
+\]
+The radius $U=\norm{Q}_F$ is independent of $Q/U$, which has law $Y$.
+Integrating its density proportional to $u^{M-1}e^{-u^2/2}$ by parts
+gives $\E U=(M-1)\E(1/U)\ge\sqrt{M-1}$, where the inequality follows
+from Jensen after rearrangement. Therefore
+\[
+ \sqrt d\,\E\norm{Y}_{\op}
+ \le\frac{2+(4/5)\sqrt{2/d}}{\sqrt{1+1/d-2/d^2}}\le\frac{12}{5}.
+\]
+For $d\ge8$ the numerator is at most $12/5$ and the denominator at
+least one. Direct substitution covers $d=6,7$.
+\end{proof}
+
+The admissible $T$'s in~\eqref{eq:answers} fill a translated operator
+norm ball. Its radius is half the width of the inverse eigenvalue
+interval,
+\[
+ \omega=\frac{63\beta}{128(1+\alpha+\beta/64)(1+\alpha+\beta)} .
+\]
+Since $2\alpha+\beta\le1$, the product of the two parenthesized factors
+is at most $(3/2-31\beta/64)(3/2+\beta/2)\le9/4+3/128$.
+Thus $(5/12)\alpha\omega\ge9\alpha\beta/100=R$.
+Lemma~\ref{lem:volume} gives parameter volume at least
+$v_M R^M v_d G^d$ after scaling. Since $v_Mv_d\ge v_D$, comparison
+with the covering balls proves~\eqref{eq:volume} for $k\ge d$.
+
+\subsection{Fewer deletions than coordinates}\label{sec:sparse}
+
+For $k<d$ take $J$ uniform over the $d$ cyclic intervals of $k$
+coordinates and independently draw signs as above. This uses at most
+$4d^2$ requests and includes each coordinate in exactly $k$ intervals.
+Write $P_J$ for coordinate projection.
+Delete the single row with label $-\sigma_i$ for each $i\in J$.
+The curvature now depends on $J$. Put
+$H=(1+2\alpha)I+A_0$ and $T=H^{-1}$. Then
+\[
+ T_J=(H-\alpha P_J)^{-1},\qquad
+ W_{J,\sigma}=T_J b_0+\frac{\alpha}{\sqrt d}T_J P_J\sigma .
+\]
+We may again prescribe the mean $g=(\E_J T_J)b_0$ throughout the ball
+of radius $\beta/16$. Since $I/2\preceq T_J\preceq I$, the choice
+$b_0=(\E_J T_J)^{-1}g$ has norm at most $\beta/8$ and depends
+continuously on $(A_0,g)$, as does the response array.
+
+To compare two parameter choices, use
+$\Delta T_J=-T_J\Delta A_0 T'_J$. On the range of $P_J$,
+\[
+ T'_J P_J=T' P_J(I-\alpha P_J T'P_J)^{-1}.
+\]
+This follows by multiplication, and the last inverse has eigenvalues
+at least one. Thus
+$\norm{\Delta T_J P_J}_F\ge\tfrac12\norm{\Delta A_0 T'P_J}_F$.
+Averaging squares, using $\E_J P_J=(k/d)I$ and $T'\succeq I/2$,
+gives
+\[
+ \E_J\norm{\Delta T_J P_J}_F^2\ge\frac{k}{16d}\norm{\Delta A_0}_F^2.
+\]
+Average over signs and apply Jensen to the unsigned term. We obtain
+\begin{equation}\label{eq:sparse}
+ \norm{\Delta W}_{\av}^2\ge\norm{\Delta g}^2+
+   \frac{\alpha^2 k}{16d^2}\norm{\Delta A_0}_F^2.
 \end{equation}
-The law of $Z$ is common to the summands. This argument uses only the
-individual marginal guarantees. It neither requires simultaneous
-success on the requests nor applies two updates to the same learner.
 
-For every $\theta$ some $V(z)$ lies within $\sqrt{2\eps}$ of $W(\theta)$.
-For each $z$ with a nonempty set of such parameters, choose one of them
-as a representative. Two parameters associated with the same $z$ have
-response distance at most $2\sqrt{2\eps}$. By~\eqref{eq:inverse} the
-representatives give a cover of the parameter set by at most $2^B$
-Euclidean balls of radius $18\sqrt{2\eps}$.
-
-\subsection{Volume of the parameter set}
-
-A Frobenius ball of fixed radius around a scalar matrix would occupy too
-little volume in the scaled coordinates. Instead write $A_0=3I/16+Y$
-and take the upper entries of the symmetric perturbation $Y$
-independently and uniformly in
-$[-1/(256\sqrt d),1/(256\sqrt d)]$. Lemma~\ref{lem:net} gives
-\[
-  \Pr\{\norm{Y}_{\op}>1/16\}\le 2\cdot9^d e^{-16d}<1/2.
-\]
-At least half of the resulting cube in $\ut(A_0)/\sqrt d$ therefore
-satisfies~\eqref{eq:family}. Its side is $1/(128d)$. The cube of this
-side centered at zero in the $g$ coordinates has radius
-$1/(256\sqrt d)\le1/6$. The valid volume in $\R^D$ is at least
-\[
-   \tfrac12(128d)^{-D}\ge(256\sqrt D)^{-D},
-\]
-since $D\ge d^2/2$ and $D\ge2$. The volume estimate preceding
-\eqref{eq:count} bounds each covering ball by
-$(128\sqrt\eps/\sqrt D)^D$, as $5\cdot18\sqrt2<128$. Comparing gives
-\[
-  2^B\ge(2^{-15}/\sqrt\eps)^D.
-\]
-Taking base-two logarithms and using integrality proves the lower
-bound in~\eqref{eq:main}.
+By~\eqref{eq:sparse} and Section~\ref{sec:cover}, the parameters
+$(\alpha\sqrt k\,\sv(A_0)/(4d),g)$ admit a cover of radius
+$\sqrt{2\eps}$ with at most $2^B$ balls.
+The operator ball in~\eqref{eq:family} has radius $63\beta/128$.
+By Lemma~\ref{lem:volume} the matrix volume after scaling is at least
+$v_M R^M$, since $(63/128)(5/12)/4\ge1/20$. The mean radius is $G$.
+Comparing volumes proves~\eqref{eq:volume} also in
+this case, completing Proposition~\ref{prop:batch}.
 
 \section{An additive state with the exact retraining law}\label{sec:state}
 
-For the upper bound we need two compatible operations. A real summary
-must give a random integer vector whose distribution can be updated
-by adding an independent vector. That addition must still be possible
-after compression. We first build the compression map. It will be
-additive everywhere, although its inverse is required only on a ball.
-
-Use the public parameters
+The upper bound has two separate requirements. The random grid point
+must accept real shifts by convolution. The compressed state must
+support the same addition. For $0<\eps\le1$, set
 \begin{equation}\label{eq:scales}
- s=\ceil{2^{14}\sqrt{d/\eps}},\qquad B=\ceil{L}+22D,\qquad
- q=2^B,\qquad G=\Z/q\Z .
+ s=5\sqrt{d/\eps},\qquad B=\ceil{L}+6D,\qquad
+ q=2^B,\qquad \Gamma=\Z/q\Z .
 \end{equation}
-Here $s$ gives the number of grid steps per unit of a statistic, while
-$q$ is the size of the \emph{whole} state alphabet. In particular
-$8\mid q$ and $q\ge128d$.
-
-\subsection{A single residue for an integer ball}
-
-The precision $s$ carries a factor $\sqrt d$. Encoding each coordinate
-over a separate interval of fixed width would pay for that factor $D$
-times. The radius of the joint ball below, divided by $\sqrt D$, is
-only of order $1/\sqrt\eps$. The next lemma realizes this volume
-saving with an additive encoder.
-
-\begin{lemma}\label{lem:code}
-There exists $\alpha\in G^D$ for which
-$\phi(z)=\sum_{i=1}^D\alpha_i z_i\bmod q$ is injective on
-\begin{equation}\label{eq:ball}
-  \cC=\{z\in\Z^D:\norm{z}\le2s\sqrt d\}.
-\end{equation}
-\end{lemma}
-\begin{proof}
-Set $R=4s\sqrt d$ and $t=R/\sqrt D$. Then $t\ge1$ and
-\begin{equation}\label{eq:scaleineq}
- 40t\le\frac{160\sqrt2\,(2^{14}+1)}{\sqrt\eps}
- <\frac{2^{22}}{\sqrt\eps},\qquad
- q\ge(40t)^D .
-\end{equation}
-In particular $R=t\sqrt D<q$. It suffices to exclude all nonzero
-kernel vectors of norm at most $R$, which include every possible
-nonzero difference in $\cC$ that would cause a collision.
-
-Choose the coefficients independently and uniformly in $G$. For a
-fixed nonzero $v\in\Z^D$ with $\norm{v}\le R$, let $k$ be the largest
-integer for which $2^k$ divides every entry. We have $2^k\le R<q$.
-After dividing the congruence $\phi(v)=0$ by $2^k$, at least one
-coordinate of $v/2^k$ is odd. Given the other coefficients, the
-corresponding coefficient is determined modulo $q/2^k$. Thus
-$\Pr\{\phi(v)=0\}=2^k/q$. The factor $2^k$ is essential because
-$q$ is a power of two.
-
-Bound the size of each class by counting all multiples of $2^k$
-in the ball. Divide by $2^k$ and use~\eqref{eq:count} at radius
-$R/2^k$. Multiplying the union bound by $q$ gives at most
-\begin{equation}\label{eq:union}
-\begin{aligned}
- \sum_{k=0}^{\lfloor\log_2 R\rfloor}
-      2^k[10\max(1,t/2^k)]^D
- &\le (10t)^D\sum_{k\ge0}2^{-k(D-1)}+2R\,10^D\\
- &\le 2(1+\sqrt D)(10t)^D < (40t)^D\le q .
-\end{aligned}
-\end{equation}
-The first sum on the right covers $2^k\le t$. For the rest we used
-$\sum_{2^k\le R}2^k\le2R$. The last line follows from $t\ge1$ and
-$D\ge5$. The probability of a forbidden vector is strictly below one.
-\end{proof}
-
-Fix the lexicographically first coefficient vector passing the finite
-kernel test, using representatives in $\{0,\ldots,q-1\}$. It can be
-recomputed from the public parameters. We use the same symbol $\phi$
-for the induced homomorphism $G^D\to G$.
+The scale $s$ need not be integral. The modulus $q$ is the size of
+the whole state alphabet. We have $q\ge(64/\sqrt\eps)^D$ and $D\ge2$.
 
 \subsection{Real shifts on a finite group}
 
-We seek laws $P_u$ on $G$, indexed by real centers $u$ in grid units,
-for which convolution depends only on the sum of the centers. We also
-need the draws to concentrate near their centers. A finite frequency
-range guarantees the first property. Taking an eighth power will give
-the sixth moment needed for the second.
-
-Put $h=q/8$, $m=4(h-1)$, and expand
+We use the classical Jackson kernel, a normalized square of the
+Fej\'er kernel. Set $h=q/4$, $m=2(h-1)$ and write
 \[
-  P(x)=\left|\sum_{\ell=0}^{h-1} e^{2\pi i\ell x}\right|^8
-      =\sum_{j=-m}^m a_j e^{2\pi i jx},\qquad K(x)=P(x)/a_0.
+ P(x)=\left|\sum_{\ell=0}^{h-1}e^{2\pi i\ell x}\right|^4
+     =\sum_{j=-m}^m a_j e^{2\pi i jx}.
 \]
-If $c_r$ counts ordered quadruples of indices with sum $r$, then
-$a_j=\sum_r c_r c_{r-j}=a_{-j}\ge0$. There are fewer than $4h$
-possible sums and $\sum_r c_r=h^4$, so Cauchy--Schwarz gives
-$a_0=\sum_r c_r^2\ge h^7/4$.
+If $c_r$ counts ordered pairs from $\{0,\ldots,h-1\}$ with sum $r$,
+then $a_j=\sum_r c_r c_{r-j}=a_{-j}$. The sequence of nonzero counts
+is $1,2,\ldots,h,\ldots,2,1$, so $a_0=(2h^3+h)/3$.
 
 \begin{lemma}\label{lem:law}
-For $u\in\R$, define
-the mass of $z\in G$ by
+For $u\in\R$, the masses
 \begin{equation}\label{eq:pu}
-   P_u(z)=\frac1q K\left(\frac{z-u}{q}\right).
+ P_u(z)=\frac1{q a_0}P\left(\frac{z-u}{q}\right),\qquad z\in\Gamma,
 \end{equation}
-This defines a probability law on $G$. For every $u,v\in\R$ we have
+define a probability law. For any $u,v\in\R$,
 \begin{equation}\label{eq:conv}
  (P_u*P_v)(z)=\frac1q\sum_{j=-m}^m
  \left(\frac{a_j}{a_0}\right)^2 e^{2\pi i j(z-u-v)/q}
@@ -517,284 +580,555 @@ This defines a probability law on $G$. For every $u,v\in\R$ we have
 \end{equation}
 \end{lemma}
 \begin{proof}
-Periodicity and nonnegativity follow from the definition of $P$.
-In the sum over $z\in G$ all frequencies except zero vanish because
-$m<q$. The mass is therefore one. Expand
-$\sum_{x\in G}P_u(x)P_v(z-x)$. The terms with frequencies $j,\ell$
-contain the factor $\sum_{x\in G}e^{2\pi i(j-\ell)x/q}$, which is $q$
-if $j\equiv\ell\bmod q$ and zero otherwise. Since $2m=q-8<q$, the
-two frequencies must agree as integers. Combining the surviving phases
-gives~\eqref{eq:conv} for arbitrary real shifts.
+The masses are nonnegative and periodic. Summing over $z$ leaves
+only the zero frequency since $m<q$. In the convolution, frequencies
+$j,l$ contribute a factor $\sum_{x\in\Gamma}e^{2\pi i(j-l)x/q}$.
+It is $q$ if $j\equiv l\pmod q$ and zero otherwise. Since
+$2m=q-4<q$, congruence implies equality as integers. The surviving
+phases depend only on $u+v$.
 \end{proof}
 
-The strict frequency bound matters. For example, change the parameters
-to $q=16$ and $h=3$. The frequencies $8$ and $-8$ then coincide modulo
-$16$. The expectation of $(-1)^Z$ for $Z\sim P_u$ is
-$2(a_8/a_0)\cos(\pi u)$. At $u=1/4$ and $v=-1/2$ this character has
-expectation zero under $P_u*P_v$ and positive expectation under
-$P_{u+v}*P_0$. Both sides still have total mass one.
+The strict frequency bound matters. If instead $q=16$ and $h=5$,
+the frequencies $8$ and $-8$ coincide modulo $16$. The expectation
+of $(-1)^Z$ for $Z\sim P_u$ is $2(a_8/a_0)\cos(\pi u)$.
+At $u=1/4$ and $v=-1/2$ this character has expectation zero under
+$P_u*P_v$ and positive expectation under $P_{u+v}*P_0$.
 
 \subsection{Training and deletion}
 
-For $a\in\R^D$ let $Z(a)\in G^D$ have independent coordinates with
-laws $P_{a_i}$. Each occurrence of $Z$ uses fresh randomness. The
-following table specifies all three state transitions. Every addition
-is in the indicated finite group.
+For $a\in\R^D$ let $Z(a)\in\Gamma^D$ have independent coordinates
+with laws $P_{a_i}$. Each occurrence uses fresh randomness.
+Let $\phi\colon\Gamma^D\to\Gamma$ be a homomorphism, to be chosen
+for accuracy below. The following table specifies the transitions for one batch.
 
 \begin{center}
 \renewcommand{\arraystretch}{1.16}
 \begin{tabular}{@{}ll@{}}
 \toprule
-Operation & Returned state in $G$\\
+Operation & Returned state in $\Gamma$\\
 \midrule
 Train on $n$ rows $S$ & $\phi(Z(s\,c(S)))$\\
-Train on $3n/4$ rows $S$ & $\phi(Z(s\,c(S))+Z(0))$\\
-Delete $F$ from old state $z$ & $z+\phi(Z(-s\,c(F)))$\\
+Train on fewer than $n$ rows $S$ & $\phi(Z(s\,c(S))+Z(0))$\\
+Delete nonempty $F$ from old state $z$ & $z+\phi(Z(-s\,c(F)))$\\
 \bottomrule
 \end{tabular}
 \end{center}
 
-The second draw in the smaller learner is necessary for this
-construction. At a zero shift the updater still adds noise. For
-$h\ge2$, the first Fourier amplitude $a_1/a_0$ lies strictly between
-zero and one. Indeed, the counts $c_r$ and their unit translate have
-positive overlap and distinct finite supports, so strict Cauchy--Schwarz
-applies. Convolution with $P_0$ squares this amplitude. A fresh single
-draw generally has a different law.
-
 For a fixed $S,F$, apply~\eqref{eq:conv} independently in each
-coordinate and use $c(S)-c(F)=c(S\setminus F)$. We obtain
+coordinate and use additivity of $c$. This gives
 \[
-     Z(s\,c(S))+Z(-s\,c(F))
-     \ \law\ Z(s\,c(S\setminus F))+Z(0).
+ Z(s\,c(S))+Z(-s\,c(F))\ \law\ Z(s\,c(S\setminus F))+Z(0).
 \]
-Applying the homomorphism $\phi$ proves~\eqref{eq:law} for each residue
-in $G$. In particular, deletion uses the old residue even when its
-prediction would be inaccurate. The updater never decodes it. Only one
-residue persists, with no auxiliary seed, model copy or size indicator.
+Applying $\phi$ proves~\eqref{eq:law} for every residue without
+conditioning on successful decoding. The updater never decodes the
+old residue. No seed, model copy or size indicator persists.
 
-\section{Accuracy of the decoded predictor}\label{sec:risk}
+The zero-centered draw in the smaller learner accounts for noise in
+the update. Even at shift zero the first Fourier amplitude changes
+from $a_1/a_0$ to its square under convolution with $P_0$. The
+amplitude is strictly between zero and one by strict Cauchy--Schwarz
+for the overlapping, distinct translates of the pair counts.
+Thus a single draw would fail the identity before compression.
 
-The state identity holds without any qualification on the decoder.
-For accuracy we first lift the random draws to integers near their real
-centers. We then control the perturbation of the normal equations and
-show that the decoder recovers the intended lift whenever the
-perturbation is small.
+\subsection{One residue for a ball of integer lifts}\label{sec:code}
 
-\subsection{Moment bounds for the grid error}
-
-\begin{lemma}\label{lem:scalar}
-For $Z\sim P_u$, let $\xi$ be the representative of $Z-u$ modulo $q$
-in $[-q/2,q/2)$. Uniformly in $u\in\R$,
-\begin{equation}\label{eq:moments}
-     \E\abs{\xi}^6\le 8^6,\qquad
-     \abs{\E\xi}\le 2^{12}/q^2.
+The scale $s$ includes a factor $\sqrt d$. Encoding every coordinate
+over an interval of constant width in the original units would pay for
+this factor $D$ times. Joint encoding instead pays for a radius divided
+by $\sqrt D$. Put $a=(\ut(I/2),0)$ and define
+\begin{equation}\label{eq:ball}
+ \cC=\left\{z\in\Z^D:\norm{z-sa}\le\tfrac{13}{2}\sqrt{D/\eps}\right\}.
 \end{equation}
+Centering at $I/2$ uses both sides of $0\preceq A\preceq I$.
+
+\begin{lemma}\label{lem:code}
+There exists $\gamma\in\Gamma^D$ for which
+$\phi(z)=\sum_i\gamma_i z_i\bmod q$ is injective on $\cC$.
 \end{lemma}
 \begin{proof}
-For a possible error $e$, the geometric sum at $e/q$ has modulus at
-most $\min(h,q/(2\abs{e}))$ by the inequality
-$\abs{\sin(\pi e/q)}\ge 2\abs{e}/q$. At zero use the bound $h$.
-Since $a_0\ge h^7/4$ and $q=8h$, formula~\eqref{eq:pu} gives
+Write $t=13/\sqrt\eps$ and $R_0=t\sqrt D$. It suffices to exclude
+nonzero integer kernel vectors of norm at most $R_0$, which bounds
+all differences in~\eqref{eq:ball}. Note that
 \[
-    \Pr\{\xi=e\}\le \tfrac12\min\{1,(4/\abs{e})^8\},
+ R_0^{1/D}\le (13\sqrt2)^{1/2}/\sqrt\eps
+ <4.3/\sqrt\eps,\qquad R_0<q .
 \]
-with the same convention at zero. The possible errors lie in a translate
-of $\Z$. At most two lie in any shell $k\le\abs{e}<k+1$ for integer
-$k\ge0$. Separating $\abs{e}<4$ and bounding
-$\abs{e}^6(4/\abs{e})^8$ on the remaining shells gives
-\[
-   \E\abs{\xi}^6\le 4^6+4^8\sum_{k\ge4}k^{-2}
-        \le 4^6+4^8/3 <8^6 .
-\]
+The first inequality follows from $13\sqrt D\le(13\sqrt2)^{D/2}$
+by induction from $D=2$.
 
-The shifted lattice need not be symmetric around zero. To control the
-bias, observe that $\E\exp(2\pi i\xi/q)=a_{-1}/a_0$ is real, because
-only $j=-1$ survives the character sum. Thus
-$\E\sin(2\pi\xi/q)=0$. The bound $\abs{x-\sin x}\le\abs{x}^3/6$ gives
-\[
-   \abs{\E\xi}\le\frac{(2\pi)^2}{6q^2}\E\abs{\xi}^3
-       \le \frac{(2\pi)^2\,8^3}{6q^2}\le \frac{2^{12}}{q^2}.
-   \qedhere
-\]
+Choose the coefficients independently and uniformly. For a nonzero
+vector $v$ in the difference ball, let $2^j$ be the largest common
+power of two dividing its entries. Then $2^j\le R_0<q$.
+Dividing the congruence by $2^j$ leaves at least one odd coefficient
+in $v/2^j$. Given the other random entries, the corresponding
+$\gamma_i$ is determined modulo $q/2^j$. Thus the collision probability
+is $2^j/q$.
+
+The integer points of a ball of radius $u$ number at most
+$[4.2(u/\sqrt D+1/2)]^D$. Indeed, their unit cubes fit inside the ball
+enlarged by $\sqrt D/2$, and integrating $\exp(-D\norm{x}^2/2)$
+on the unit ball and the full space gives
+$v_D\le(2\pi e/D)^{D/2}\le(4.2/\sqrt D)^D$.
+To count the $j$th class, divide by $2^j$ and count only one of
+$v,-v$, which have the same collision event. If $p$ is the probability
+of any forbidden vector and $J=\lfloor\log_2 R_0\rfloor$, then
+\begin{equation}\label{eq:union}
+\begin{aligned}
+ (qp)^{1/D}
+ &\le 4.2\left[\tfrac12\sum_{j=0}^J
+        2^j(t/2^j+1/2)^D\right]^{1/D}\\
+ &\le 4.2\left[t\left(\tfrac12\sum_{j\ge0}2^{-j(D-1)}\right)^{1/D}
+                 +\tfrac12 R_0^{1/D}\right]\\
+ &\le 4.2(13+2.15)/\sqrt\eps < 64/\sqrt\eps\le q^{1/D}.
+\end{aligned}
+\end{equation}
+The second line uses the triangle inequality in $\ell_D$ and
+$\sum_{j=0}^J 2^j\le2R_0$. Thus $p<1$.
 \end{proof}
 
-For either training size we can consequently express the state as
-$\phi(z)$ with an integer lift
+Fix the lexicographically first vector passing this finite kernel
+test, with representatives in $\{0,\ldots,q-1\}$. It can be recomputed
+from public parameters. The search may test $q^D$ candidates and
+enumerate a whole difference ball for each. This is a persistent
+memory result with no sample-dependent advice or time guarantee.
+
+\section{Prediction from a noisy normal equation}\label{sec:risk}
+
+We analyze a lift near the true statistics before considering decoding
+failures. A fixed-direction second moment suffices even though the
+eigenspaces used at prediction time are random.
+
+\subsection{Grid error}
+
+\begin{lemma}\label{lem:scalar}
+With the scales in~\eqref{eq:scales}, for $Z\sim P_u$ let $\xi$ be the representative of $Z-u$ modulo $q$
+in $[-q/2,q/2)$. Uniformly in $u\in\R$,
+\[
+ \E\xi^2\le1.23,\qquad \abs{\E\xi}\le4/q .
+\]
+\end{lemma}
+\begin{proof}
+Write $x=\pi\xi/q$. Multiplication of the pair-count polynomial
+by $1-e^{2ix}$ takes a first difference of its coefficients.
+Its square modulus contributes a factor $4\sin^2 x$.
+Taking two differences contributes $16\sin^4 x$.
+The sums of squares of the first and second differences of
+$(c_r)$, extended by zeros, are $2h$ and $6$ respectively.
+Averaging over the shifted grid picks out the constant Fourier
+coefficient since even the twice-differenced polynomial has degree
+$2h<q$. Hence
+\begin{equation}\label{eq:moments}
+ \E\sin^2 x=\frac{2h}{4a_0},\qquad
+ \E\sin^4 x=\frac{6}{16a_0}.
+\end{equation}
+For $\abs{x}\le\pi/2$ we have
+$x^2-\sin^2 x\le x^4/3\le3\sin^4 x$ by
+$\abs{x-\sin x}\le\abs{x}^3/6$ and $\abs{\sin x}\ge 2\abs{x}/\pi$.
+Using $a_0\ge2h^3/3$, $h\ge1024$ and $\pi^2>9.8$ yields
+\[
+ \E\xi^2\le (12+27/h)/\pi^2<1.23 .
+\]
+Finally $\E e^{2ix}=a_{-1}/a_0$ is real by the same frequency
+calculation. Thus $\E\sin(2x)=0$ even though the shifted grid need
+not be symmetric. Since $\abs{y-\sin y}\le y^2/2$ for real $y$,
+$\abs{\E\xi}\le\pi\E\xi^2/q<4/q$.
+\end{proof}
+
+For either training law each draw is its center plus such an error
+modulo $q$. Add the integer representatives without reduction for
+the smaller learner. The state is then $\phi(z)$, where
 \begin{equation}\label{eq:lift}
- z=s\,c(S)+(\ut(M),r)\in\Z^D.
+ z=s\,c(S)+(\ut(N),r)\in\Z^D.
 \end{equation}
-For one draw, its center plus its error is an integer representative.
-For two draws, add the two representatives without reducing their sum.
-Thus at full size each error is a single $\xi$, and at the smaller size
-it is a sum of two independent errors, one at the translated center and
-one at zero. The entries of $(\ut(M),r)$ are independent. We reflect the
-upper triangle to form a symmetric $M$. By the triangle inequality in
-$L^6$, each scalar error $X$ satisfies
+Reflect the upper triangle to form a symmetric $N$.
+The $D$ errors are independent, each with variance at most $2.46$
+and absolute mean at most $8/q$. Consequently
 \begin{equation}\label{eq:entry}
-   (\E\abs{X}^6)^{1/6}\le16,\qquad \abs{\E X}\le 2^{13}/q^2 .
+ \E\norm{(\ut(N),r)}^2\le\tfrac52 D,\qquad
+ \E\norm{Nu+rv}^2\le\tfrac52 d(\norm{u}^2+v^2)
 \end{equation}
+for each deterministic $u\in\R^d$, $v\in\R$. Indeed each row of
+$[N\ r]$ has independent entries. Its inner product with $(u,v)$
+has variance at most $2.46(\norm{u}^2+v^2)$ and squared mean at most
+$64(d+1)(\norm{u}^2+v^2)/q^2$, with $64(d+1)/q^2\le0.04$.
+Independence between rows is unnecessary.
 
-\subsection{From entrywise moments to operator norm}
+\subsection{A spectral cutoff with a directional error bound}
 
-Summing the entrywise second moments would give an order $d^2$ bound
-for the expected squared Frobenius norm. To afford the scale
-in~\eqref{eq:scales} we need order $d$ for the squared operator norm.
-We separate large entries and compare the remaining trace moments with
-those of a smaller sign matrix. This is the closed-walk comparison
-method of Bandeira and van Handel~\cite[Proposition~2.1]{bvh}, with a
-sign matrix as comparator. We include the argument for our moment
-assumptions and constants.
-
-\begin{lemma}\label{lem:matrix}
-For the lift in~\eqref{eq:lift} at either training size,
-\begin{equation}\label{eq:matrix}
-   \E\big[\norm{M}_{\op}^2+\norm{r}^2\big]\le2^{24}d .
+\begin{lemma}\label{lem:cutoff}
+Fix $I\preceq H\preceq 2I$, $b=Hw$ and $\norm{w}\le1/2$. Let $E$
+be a random symmetric matrix and $e$ a random vector satisfying
+$\E\norm{Eu+ev}^2\le\delta^2(\norm{u}^2+v^2)$ for all fixed $u\in\R^d$, $v\in\R$, with $\delta\ge0$.
+Set $\widehat H=H+E$. In the eigenspaces of $\widehat H$ with
+eigenvalues at least $2/3$, divide the corresponding components of
+$b+e$ by those eigenvalues. Set the remaining components to zero.
+The resulting vector $\widetilde w$ satisfies
+\begin{equation}\label{eq:direction}
+  \E\norm{\widetilde w-w}^2\le\tfrac{81}{16}\delta^2 .
 \end{equation}
 \end{lemma}
 \begin{proof}
-The vector contributes at most $256d$ by~\eqref{eq:entry}. The matrix
-mean has norm at most $d\,2^{13}/q^2\le1$. Let $M'$ be an independent
-copy of $M$ and set $V=(M-M')/32$. Conditional Jensen gives
-\[
- \E\norm{M-\E M}_{\op}^2\le32^2\E\norm{V}_{\op}^2 .
-\]
-The upper entries of $V$ are independent, symmetric about zero and
-have sixth moments at most one. Write $V=d^{1/4}W+J$, where
-$J_{ij}=V_{ij}\mathbf1_{\{\abs{V_{ij}}>d^{1/4}\}}$. Then
-\[
- \E\norm{J}_{\op}^2\le\E\norm{J}_F^2
- \le \frac1d\sum_{i,j}\E\abs{V_{ij}}^6\le d .
-\]
-The entries of $W$ have magnitude at most one and second moments at
-most $d^{-1/2}$. They retain symmetry in law and independence on the
-upper triangle.
+Let $P$ project onto the discarded eigenspaces. In the retained
+subspace the error is the truncated inverse applied to $e-Ew$.
+Its expected squared norm is at most
+$(3/2)^2\delta^2(1+\norm{w}^2)\le45\delta^2/16$.
 
-Set $p=\ceil{\log_2 d}$ and $k=\ceil{\sqrt d}+p$. Let $Y$ be a
-symmetric matrix of order $k$ with independent uniform signs on and
-above the diagonal. We claim that
-\begin{equation}\label{eq:walk}
-   \E\tr(W^{2p})\le\frac d k\,\E\tr(Y^{2p}).
-\end{equation}
-Expand each trace over closed walks of length $2p$. Group the walks by
-the sequence of vertices relabelled in order of first appearance.
-An edge is unordered and may be a loop. If any edge occurs an odd number
-of times, independence and symmetry make that pattern's contribution
-zero for both matrices.
-
-Otherwise, a pattern with $v$ vertices has at least $v-1$ distinct edges
-by connectivity and at most $p$ because every edge occurs at least
-twice. For $W$, each positive even moment is bounded by the corresponding
-second moment. The pattern contributes at most
-$d^v(d^{-1/2})^{v-1}=d(\sqrt d)^{v-1}$. For $Y$, each injective labelling
-contributes one. As $v\le p+1$, the number of such labellings is
+For the discarded component set
+$\lambda=\sup_{\norm{u}=1}(\E\norm{Pu}^2)^{1/2}$.
+For every fixed $u$, commutation with $\widehat H$ gives
 \[
-  k(k-1)\cdots(k-v+1)\ge k(k-p)^{v-1}\ge k(\sqrt d)^{v-1}.
+ \tfrac43\norm{Pu}\le\norm{P(2I-\widehat H)u}
+ \le\norm{P(2I-H)u}+\norm{Eu}.
 \]
-This proves~\eqref{eq:walk} one pattern at a time.
-
-Integrating~\eqref{eq:net} with $u=1$ gives
-\[
- \E\norm{Y}_{\op}^{2k}\le
- 2\cdot9^k\int_0^\infty 2k t^{2k-1} e^{-t^2/16}\,\dd t
- =2\cdot9^k16^k k!\le (288k)^k.
-\]
-Since $p\le k$, monotonicity of moment norms gives
-$\E\norm{Y}_{\op}^{2p}\le(288k)^p$. The largest absolute eigenvalue
-raised to $2p$ is bounded by the trace of the even power. Using
-$\tr(Y^{2p})\le k\norm{Y}_{\op}^{2p}$ on the other side
-of~\eqref{eq:walk}, we find
-\[
-  \E\norm{W}_{\op}^2
-   \le(\E\tr(W^{2p}))^{1/p}
-   \le d^{1/p}\,288k\le2304\sqrt d .
-\]
-Here $d^{1/p}\le2$ and $k\le4\sqrt d$ because $p\le2\sqrt d$.
-For $p\ge3$ the latter bound follows from $p^2\le2^{p+1}$ by induction
-and $2^{p-1}<d$. The cases $p=1,2$ are immediate.
-
-It follows that $\E\norm{V}_{\op}^2\le2(2304+1)d=4610d$.
-Restoring the scale and the mean and including the vector contribution
-bounds the left side of~\eqref{eq:matrix} by
-$2\cdot32^2\cdot4610d+2+256d\le2^{24}d$.
+Take $L^2$ norms and then the supremum over unit $u$.
+The vector $(2I-H)u$ is deterministic and has norm at most one,
+so $4\lambda/3\le\lambda+\delta$. It follows that
+$\E\norm{Pw}^2\le9\delta^2/4$. Adding orthogonal squared errors
+proves~\eqref{eq:direction}.
 \end{proof}
 
 \subsection{Decoding and excess loss}
 
-Given a residue $y\in G$, search $\cC$ for a lift $\widehat z$ with
-$\phi(\widehat z)=y$. Lemma~\ref{lem:code} guarantees uniqueness whenever
-such a lift exists. If none exists, predict zero. Otherwise unpack
-$\widehat z/s$ as $(\ut(\widehat A),\widehat b)$ with $\widehat A$
-symmetric. Predict zero if $\lambda_{\min}(I+\widehat A)<1/2$.
-In all other cases return the Euclidean projection of
-$(I+\widehat A)^{-1}\widehat b$ onto the closed unit ball. This defines
-a deterministic predictor on all of $G$.
+Given a residue, search $\cC$ for a lift mapping to it.
+Lemma~\ref{lem:code} ensures uniqueness if one exists.
+If none exists, predict zero. Otherwise divide the lift by $s$,
+unpack it as $(\ut(\widehat A),\widehat b)$, and apply
+Lemma~\ref{lem:cutoff}'s rule to $I+\widehat A,\widehat b$.
+Project the result onto the closed ball of radius $1/2$.
+This defines a deterministic prediction for every state.
 
 \begin{proof}[Completion of the proof of Theorem~\ref{thm:main}]
-Let $z$ be the actual random lift in~\eqref{eq:lift} and put
-$J_*=\norm{M}_{\op}^2+\norm{r}^2$. If $J_*\le s^2/4$, then
-$\norm{A+M/s}_{\op}\le3/2$ and $\norm{b+r/s}\le3/2$.
-Using $\norm{\ut(C)}\le\norm{C}_F\le\sqrt d\,\norm{C}_{\op}$ for a
-symmetric $C$, we obtain
-\[
-   \norm{z}^2
-   \le s^2\big(d\norm{A+M/s}_{\op}^2+\norm{b+r/s}^2\big)
-   \le \tfrac94s^2(d+1)\le4s^2d .
-\]
-Thus $z\in\cC$, so the decoder finds precisely $z$. Also
-$I+\widehat A=I+A+M/s\succeq I/2$. Subtracting the two normal equations gives
-\[
-  (I+\widehat A)^{-1}\widehat b-w_*
-       =(I+\widehat A)^{-1}(r-Mw_*)/s .
-\]
-The inverse has norm at most two and $\norm{w_*}\le1$. The squared
-error is therefore at most $8J_*/s^2$, and projection cannot increase
-the distance to $w_*$.
+First apply the spectral rule to the actual lift~\eqref{eq:lift},
+even if it lies outside $\cC$. With $H=I+A$, $E=N/s$ and $e=r/s$,
+\eqref{eq:entry} gives $\delta^2=5d/(2s^2)=\eps/10$.
+Projection cannot increase the distance to $w_*$, so the expected
+squared error of this hypothetical prediction is at most $81\eps/160$.
 
-On the event $J_*>s^2/4$, the residue may even decode to an unrelated
-point of $\cC$. The predictor always lies in the unit ball, so the
-squared error in every such case is at most $4\le16J_*/s^2$.
-Combining the two cases with~\eqref{eq:loss}, \eqref{eq:matrix}
-and~\eqref{eq:scales} yields
+Since $\norm{A-I/2}_{\op}\le1/2$ and $\norm{b}\le1$,
 \[
-  \E\big[f_S(\pi(\phi(z)))-f_S(w_*)\big]
-   \le \frac{16\,\E J_*}{s^2}
-   \le \frac{2^{28}d}{s^2}\le\eps .
+ s^2\norm{c(S)-a}^2\le s^2(d/4+1)\le16D/\eps .
 \]
-This holds at both training sizes and transfers to the updated predictor
-by~\eqref{eq:law}. The single residue uses $B=\ceil{L}+22D$ bits,
-proving the upper bound.
+The second inequality is $25(d+4)\le32(d+3)$ for $d\ge1$.
+Thus $z\notin\cC$ requires the error norm in~\eqref{eq:lift} to
+exceed $(5/2)\sqrt{D/\eps}$. By~\eqref{eq:entry} and Markov's inequality its
+probability is at most $2\eps/5$.
+
+On $z\in\cC$ the actual and hypothetical predictions agree.
+Otherwise the actual squared error is at most one, even if the
+residue decodes to an unrelated lift. Using the unconditional bound
+on the hypothetical error avoids conditioning the independent errors
+on successful decoding. By~\eqref{eq:loss} the expected excess is at
+most $(81/160+2/5)\eps=29\eps/32$. This holds for every training size,
+and~\eqref{eq:law} transfers it to each fixed request.
+\end{proof}
+
+One can retain the slack in this calculation. For $0<\eps<1/4$, run
+the construction with design tolerance $32\eps/29<1$. The resulting
+upper bound is $\ceil{L+6D-(D/2)\log_2(32/29)}$ bits. For larger
+tolerances the zero-bit rule applies.
+
+\section{A fixed sequence of deletion requests}\label{sec:sequence}
+
+Applying the one-batch updater twice introduces a second noise
+factor. We give two ways to account for the noise. One counts deleted
+units and preserves the precision coefficient for a fixed number of
+units. The other measures the mass of the deleted rows and gives a
+bound independent of the length of the sequence. Throughout this
+section the same updater receives only the current state, the batch
+and fresh coins on every call. Any clock or other persistent memory
+counts toward the state budget. We show that this constraint forces
+a larger precision coefficient for long sequences.
+
+\subsection{Counting deleted units}
+
+\begin{proposition}\label{prop:sequence}
+Fix public integers $b,J\ge1$ with $bJ\le n$, and $0<\eps\le1$.
+Allow nonempty batches of size divisible by $b$, with at most $bJ$
+rows deleted in total. There is a single scheme such that for every legal
+sequence fixed independently of all coins, the entire state after
+each prefix has the law of fresh training on the remaining sample.
+Its expected excess is at most $\eps$ on every admissible input at
+each supported size. It suffices to store
+\[
+ \ceil{L+\tfrac D2\log_2 C}+6D
+ \quad\text{bits},\qquad C=(J+1)/2 .
+\]
+\end{proposition}
+\begin{proof}
+Use the scales, code and decoding ball from
+Sections~\ref{sec:state}--\ref{sec:risk} with $\eps$ replaced
+by $\eps/C$. At size $n-jb$ train by returning
+\[
+  \phi\left(Z(s\,c(S))+\sum_{i=1}^j Z_i(0)\right),
+       \qquad 0\le j\le J ,
+\]
+with independent draws. For a batch of size $\ell b$, add
+$\phi(Z(-s\,c(F))+\sum_{i=1}^{\ell-1}Z_i(0))$ with fresh coins.
+Equation~\eqref{eq:conv} contributes one further zero-centered
+factor. Thus the new law is the training law at index $j+\ell$.
+Induction works since each request is fixed and the new coins are
+independent. Training infers $j$ from the sample size, and the
+updater only needs $\ell$, which it reads from the batch.
+
+Each lifted scalar error now sums at most $2C$ independent terms.
+Its variance is at most $2.46C$ and its absolute mean at most $8C/q$.
+Since $q^2\ge64^{2D}C^D$, we have $64C(d+1)/q^2\le0.04$.
+Coordinates remain independent before reflection, so both bounds
+in~\eqref{eq:entry} acquire a factor $C$.
+The squared scale and squared margin of the decoding ball also grow
+by $C$. The proof of Theorem~\ref{thm:main} gives the same risk
+bound $29\eps/32$.
+\end{proof}
+
+For example, $b=\lfloor n/4\rfloor$, $n\ge4d$ and $J=4$ permit
+four successive batches of size $b$. The first request alone gives
+the lower bound of Theorem~\ref{thm:main}, so the leading coefficient
+is unchanged.
+
+\subsection{Counting mass instead of requests}
+
+Every coordinate of the sufficient statistic has total absolute
+contribution at most one. We encode the unused part of that budget
+as a Poisson mean. A deletion then increases the mean by an amount
+known to the updater. Differences of independent Poisson variables
+also appear as additive noise in distributed estimation
+\cite[Section~3]{skellam}. Here the means themselves encode the data.
+
+\begin{proposition}\label{prop:poisson}
+For all $d,n\ge1$ and $0<\eps\le1$, a single scheme supports every
+legal deletion sequence fixed independently of all coins, with no
+restriction on batch sizes. At each prefix the entire state has the
+law of fresh training on the remaining sample. Expected excess is at
+most $\eps$ for every admissible input at every size. It suffices to
+store $\ceil{D\log_2(\sqrt d/\eps)}+8D$ bits.
+\end{proposition}
+\begin{proof}
+Use the code and decoding rule of Sections~\ref{sec:state}--\ref{sec:risk}
+with design tolerance $\eta=\eps^2/(16d)$. Thus $s=20d/\eps$ and
+$\ceil{(D/2)\log_2(1/\eta)}+6D$ is the stated budget.
+For each coordinate $i$ let $p_i(S),m_i(S)$ be the sums of the positive
+and negative parts of the individual row contributions to $c_i(S)$,
+so $c_i(S)=p_i(S)-m_i(S)$. Both sums are additive over rows.
+By Cauchy--Schwarz, $p_i(S)+m_i(S)\le1$ since each feature column
+and the label column have squared norm at most $n$.
+
+Draw all counts independently and return $\phi(z)$, reducing integer
+coordinates modulo $q$. Use
+\[
+ z_i=X_i-Y_i,\qquad X_i\sim\operatorname{Pois}(s(1-m_i(S))),
+ \qquad Y_i\sim\operatorname{Pois}(s(1-p_i(S))).
+\]
+On deleting $F$, add $\phi(X'-Y')$ with fresh independent Poisson
+counts of means $s m_i(F)$ and $s p_i(F)$, respectively.
+Independent Poisson means add, as their generating functions
+$\exp(\mu(t-1))$ multiply. Thus the new counts have exactly the
+training law for $S\setminus F$. Additivity of $\phi$ gives the same
+conclusion for the stored residue, and induction proves the prefix
+claim. The counts need never persist. Equivalently, each count can
+be sampled directly from its law modulo $q$.
+
+Now $\E z=s\,c(S)$ and each coordinate has variance at most $2s$.
+By independence within each row the directional bound in
+Lemma~\ref{lem:cutoff} holds after dividing by $s$, with
+$\delta^2=2d/s=\eps/10$. The squared distance of the center from
+$sa$ is at most $16D/\eta$. The probability of leaving the decoding
+ball is therefore at most
+\[
+ \frac{\E\norm{z-s\,c(S)}^2}{(5/2)^2 D/\eta}
+ \le\frac{8s\eta}{25}=\frac{2\eps}{5}.
+\]
+The same projection and unconditional risk argument gives expected
+excess at most $29\eps/32$.
+\end{proof}
+
+For arbitrary batches take $b=1$, $J=n$ in
+Proposition~\ref{prop:sequence}. Choosing between the two schemes
+using public parameters gives its bound with
+$C=\min\{(n+1)/2,16d/\eps\}$. The optimal precision coefficient
+uniformly over sequence lengths is not determined here.
+
+\subsection{A separation between one batch and a sequence}
+
+For one batch the stored state need only distinguish possible responses.
+A sequence can also force the state to record progress. Repeating
+the very same request gives a time-homogeneous Markov chain, since
+the updater has no external counter. This links the problem to
+approximate counting~\cite{counting}. Wang~\cite[Theorem~1]{wang}
+studies multidimensional counting with relative mean-square error
+and uses a volume argument. Here we need additive mean-square
+accuracy along many parallel line segments, with distinct states
+for well-separated segments.
+
+\begin{theorem}\label{thm:sequence}
+Let $n\ge8d$, $d\ge1$ and $0<\eps\le1$. Any scheme supporting all
+fixed legal sequences in the model of Proposition~\ref{prop:poisson}
+requires
+\[
+ B\ \ge\ \frac{D-1}{2}\log_2(1/\eps)
+       +\log_2\min\{n/d,1/\eps\}-27D
+\]
+bits. In particular, when $n\ge d/\eps$ this is
+$L+\tfrac12\log_2(1/\eps)-27D$. At fixed $d$ this exceeds the
+one-batch upper bound for all sufficiently small $\eps$.
+\end{theorem}
+
+The proof uses only marginal accuracy after fixed sequences.
+We first show how an estimate in mean square forces the existence
+of a long path of distinct states near the target segment.
+
+\begin{lemma}\label{lem:path}
+Let $Z_0,\ldots,Z_{2m}$ be a homogeneous finite Markov chain with
+transition matrix $P$, where $m\ge1$. Let $f$ map states into a
+Euclidean space. Suppose
+\[
+ \E\norm{f(Z_j)-x-ju}^2\le a
+ \quad(0\le j\le 2m),\qquad 1/16\le m\norm{u}\le1 .
+\]
+If $0<a\le1/163840$, there is a function $h$ depending only on
+$P,f,u,m$ such that at least $1/[40960(a+1/m)]$ distinct states have
+$h$-values within $\sqrt{40a}$ of the segment from $x$ to $x+mu$.
+\end{lemma}
+\begin{proof}
+Average future estimates after subtracting their known displacement,
+\[
+ h=\frac1m\sum_{i=0}^{m-1}(P^i f-iu),\qquad R_j=h(Z_j)-x-ju .
+\]
+For $j\le m$, conditional Jensen gives $\E\norm{R_j}^2\le a$.
+Write $\Delta R_j=R_{j+1}-R_j$. Given the history through $j<m$,
+its conditional mean is
+\[
+ b_j=\frac{(P^m f-f)(Z_j)}m-u,\qquad
+ \E\norm{b_j}^2\le4a/m^2 .
+\]
+The bound follows by applying conditional Jensen at $j+m$ and the
+triangle inequality in $L^2$. Expanding the squared norm and summing,
+\[
+ \sum_{j<m}\E\norm{\Delta R_j}^2
+ =\E\norm{R_m}^2-\E\norm{R_0}^2-2\sum_{j<m}\E\langle R_j,b_j\rangle
+ \le5a .
+\]
+For any stopping time $\tau\le m$ in the natural filtration,
+the same expansion up to $\tau$
+gives $\E\norm{R_\tau}^2\le a+4a+5a=10a$. Indeed, insert
+$\mathbf1_{\{j<\tau\}}$ in each summand and use Cauchy--Schwarz
+on the drift terms. Stop at the first $\norm{R_j}\ge\sqrt{40a}$,
+or at $m$ if there is no crossing. The crossing probability is at
+most $1/4$. By Markov's inequality some path stays within this
+distance and has $\sum_{j<m}\norm{\Delta R_j}^2\le20a$.
+Along it the sum of squared $h$-increments is at most $40a+2/m$,
+and the endpoints are separated by at least
+$1/16-2\sqrt{40a}\ge1/32$.
+Erase loops between repeated states. This preserves the endpoints
+and cannot increase the sum. Cauchy--Schwarz now gives at least
+$(1/32)^2/(40a+2/m)$ steps between distinct states.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:sequence}]
+Set $m=\lfloor n/(8d)\rfloor$, $\alpha=md/n\in[1/16,1/8]$ and
+$\beta=4\alpha$. Use $4md$ variable rows realizing~\eqref{eq:family},
+$m$ copies of each $(\sqrt d\,e_i,\pm1)$ and $2m$ copies of each
+$(\sqrt d\,e_i,0)$. Pad with zeros. The full Gram matrix is bounded
+by $(\beta+4\alpha)I\preceq I$.
+At each of $2m$ steps delete one zero-labelled copy in every
+direction. These identical batches induce the same transition $P$
+on the stored states.
+
+After any $j$ steps we may instead finish with a sign request
+as in~\eqref{eq:answers}, deleting $m$ oppositely labelled copies
+per coordinate. The responses still have that form, now with
+\[
+ K_j=A_0-(jd/n)I,\qquad
+ H_j=(1+3\alpha)I+K_j,\qquad T_j=H_j^{-1},\qquad g_j=T_j b_0 .
+\]
+Here $I\preceq H_j\preceq2I$. The parameters
+$x_j=(\sv(K_j),b_0)/\sqrt d$ move by a fixed vector $u$ of norm
+$d/n$ per step. For any two choices, even at different steps,
+\eqref{eq:inverse} and $\alpha\ge1/16$ give
+\[
+ \frac{\norm{\Delta K}_F}{\sqrt d}
+ \le4\,\frac{\norm{\Delta T}_F}{\sqrt d}
+ \le64\norm{\Delta W}_{\av},\qquad
+ \norm{\Delta b_0}\le 2\norm{\Delta g}+\tfrac12\norm{\Delta K}_F .
+\]
+The last inequality uses $b_0=Hg$ and $\norm{g}\le1/2$.
+
+For each state choose the parameter of a closest feasible response
+array to its array $V$ from Section~\ref{sec:cover}, minimizing over
+all steps and all variable moments. Compactness gives a minimizer.
+This defines one function $f$ independent of the step and the sample.
+Its fitted array is within $2\norm{V-W}_{\av}$ of the true array.
+By~\eqref{eq:jensen} applied to each fixed prefix followed by a sign
+request, $\E\norm{f(Z_j)-x_j}^2\le a=42016\eps$, since
+$8(64^2+34^2)=42016$. This step uses only deterministic prefix
+lengths. The stopping time in Lemma~\ref{lem:path} is used solely
+to analyze the chain of identical requests.
+
+It remains to count parallel segments. Suppose $\eps\le2^{-33}$,
+so $a\le1/163840$. The possible initial $x_0$
+have volume at least
+\[
+ v_M(5\cdot63\beta/(12\cdot128))^M
+ v_d(\beta/(8\sqrt d))^d\ \ge\ 2^{-5D} v_D
+\]
+by Lemma~\ref{lem:volume}. Indeed $\beta\ge1/4$, $v_Mv_d\ge v_D$,
+and $(3/2)^M\ge d^{d/2}$ since $(3/2)^{d+1}\ge d$ by induction.
+The initial points have width at most one along $u$,
+since the coordinate in that direction is $-\operatorname{tr}(A_0)/d$.
+Projection onto $u^\perp$ therefore has volume at least $2^{-5D} v_D$.
+A maximal set of projected points separated by $3\sqrt{40a}$ has
+size at least
+\[
+ \frac{2^{-5D}v_D}{v_{D-1}(3\sqrt{40a})^{D-1}}
+ \ge 2^{-5D}(2^{-13}/\sqrt\eps)^{D-1}.
+\]
+Here $3\sqrt{40a}\le2^{12}\sqrt\eps$, and inscribing a cylinder
+of radius $1/2$ and height one gives $v_D\ge2^{1-D}v_{D-1}$.
+Choose one initial point above each projected point. The tubes in
+Lemma~\ref{lem:path} are disjoint and $h$ is common to all the chains.
+Since $m\ge n/(16d)$, each tube requires at least
+$2^{-31}\min\{n/d,1/\eps\}$ states by the lemma. Multiplication
+and logarithms give the claim since $5D+13(D-1)+31\le27D$ for
+$D\ge2$. For $\eps>2^{-33}$ the stated lower bound is nonpositive,
+as $33(D+1)/2\le27D$.
 \end{proof}
 
 \section{Scope and finite checks}\label{sec:checks}
 
-The theorem concerns one fixed deletion batch, with the law averaged
-over both sources of randomness. It gives no guarantee conditional on
-an earlier release, for adaptive or repeated deletions, or for
-differential privacy. The searches for the coefficients and the lift
-may be very large, and sampling assumes exact transition probabilities.
+Theorem~\ref{thm:main} allows one nonempty batch of any size, including
+deletion of all rows. An empty request can return the old state.
+Propositions~\ref{prop:sequence} and~\ref{prop:poisson} change the
+training laws and budget to handle multiple requests.
+None of these results controls the joint
+transcript or the law conditional on earlier releases. Adaptive requests
+and differential privacy lie outside these guarantees. Sampling with
+exact probabilities and searching for coefficients and lifts are
+uncharged operations in this model.
 
-The accompanying program checks two parts of the construction at
-different scales. For $d=2$, $n=8$, $s=2$ and $q=16$, the centers are
-multiples of $1/4$. Clearing denominators and reducing polynomials
-modulo $X^{32}+1$ gives exact arithmetic at a primitive $64$th root of
-unity. All $16$ residue probabilities agree for each of $28$ index
-pairs, covering $22$ distinct deleted submultisets. Reversing the
-update sign changes the law for $27$ pairs. Omitting the second draw
-changes it for all $28$. A separate example with $q=2^{16}$ checks
-injectivity on $1{,}093$ integer lifts in five dimensions.
-
-Further finite checks cover Fourier coefficients, response distances,
-even walk patterns, fourth traces and the arithmetic of the constants.
-The general state identity, volume and coding bounds, and uniform
-risk guarantee rely on the analytic proofs.
+The accompanying program compares full Fourier-based residue distributions at
+$d=2$, $n=8$, $s=2$ and $q=16$. Centers lie on the quarter grid,
+so clearing denominators and reducing modulo $X^{32}+1$ implements
+exact arithmetic at a primitive $64$th root of unity. This small
+example tests the update identity, independently of the much larger
+modulus required for accuracy. Separate rational checks exercise the
+response geometry, Fourier moments, collision bound and spectral
+cutoff. Further checks compare split and merged batches and test
+the Poisson means under deletion. For the latter, at $s=8$, the program
+also checks the first four convolution powers of the jump rates on
+the residue group. On a finite Markov chain it checks the stopped
+squared-error identity and loop erasure. The general memory and loss
+bounds follow from the proofs.
 
 \section*{Author contributions and use of AI}
 Peiwei Wu and Qian Peng conceived the research program, shaped the framework and proof strategy, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.
 
-\begin{thebibliography}{9}
+\begin{thebibliography}{99}
 \small
 \setlength{\itemsep}{3pt plus 1pt}
+
+\bibitem{skellam}
+N.~Agarwal, P.~Kairouz and Z.~Liu.
+\href{https://papers.neurips.cc/paper_files/paper/2021/hash/285baacbdf8fda1de94b19282acd23e2-Abstract.html}{The Skellam mechanism for differentially private federated learning}.
+In \emph{Advances in Neural Information Processing Systems}, 2021.
 
 \bibitem{alvarez}
 R.~J. Alvarez.
@@ -805,12 +1139,12 @@ R.~J. Alvarez.
 Anonymous.
 \href{https://openreview.net/forum?id=VlDiauRfk0}{Curvature as decoder state for strongly convex unlearning:
 exactness above the shared-state threshold}.
-\emph{OpenReview}, 2026. Public submission abstract.
+\emph{OpenReview}, 2026. Submission 33497.
 
-\bibitem{bvh}
-A.~S. Bandeira and R. van Handel.
-\href{https://doi.org/10.1214/15-AOP1025}{Sharp nonasymptotic bounds on the norm of random matrices with independent entries}.
-\emph{Annals of Probability} \textbf{44}(4), 2479--2506, 2016.
+\bibitem{remember}
+Anonymous.
+\href{https://openreview.net/forum?id=mR4HIrMDys}{How much must a ridge learner remember to delete data?}
+\emph{OpenReview}, 2026. Submission 58822.
 
 \bibitem{space}
 Y. Cherapanamjeri, S. Garg, N. Rajaraman, A. Sekhari and A. Shetty.
@@ -822,6 +1156,11 @@ Y. Dagan, G. Kur and O. Shamir.
 \href{https://proceedings.mlr.press/v99/dagan19b.html}{Space lower bounds for linear prediction in the streaming model}.
 In \emph{Conference on Learning Theory}, PMLR \textbf{99}, 929--954, 2019.
 
+\bibitem{counting}
+J.~Nelson and H.~Yu.
+\href{https://doi.org/10.1145/3517804.3526225}{Optimal bounds for approximate counting}.
+In \emph{Symposium on Principles of Database Systems}, 2022.
+
 \bibitem{curation}
 P. Jayraj, D. Sahoo and U. Mittal.
 \href{https://arxiv.org/abs/2610.33426}{Exact unlearning after data curation}.
@@ -830,17 +1169,29 @@ P. Jayraj, D. Sahoo and U. Mittal.
 \bibitem{quan}
 Y. Quan, W. Wu and G. Montana.
 \href{https://arxiv.org/abs/2603.12977}{Exact federated continual unlearning for ridge heads on frozen foundation models}.
-\emph{arXiv:2603.12977}, 2026.
+In \href{https://doi.org/10.1007/978-3-032-37673-2_7}{\emph{ECML PKDD}}, 114--131, 2026.
+Theorem numbering follows \emph{arXiv:2603.12977v3}.
+
+\bibitem{radic}
+L. Radi\'c, V. Singhal and A. Sanyal.
+\href{https://arxiv.org/abs/2610.10519}{Why forget-only unlearning needs memorization}.
+\emph{arXiv:2610.10519}, 2026.
 
 \bibitem{qss}
 A. Tavory, S. Gade, T. Sarig, N. Touitou and I. Guy.
 \href{https://arxiv.org/abs/2610.07197}{Exact unlearning via quantized sufficient statistics}.
-\emph{arXiv:2610.07197}, 2026.
+In \emph{Advances in Neural Information Processing Systems}, 2026.
+See \emph{arXiv:2610.07197}.
 
 \bibitem{ullah}
 E. Ullah, T. Mai, A. Rao, R.~A. Rossi and R. Arora.
 \href{https://proceedings.mlr.press/v134/ullah21a.html}{Machine unlearning via algorithmic stability}.
 In \emph{Conference on Learning Theory}, PMLR \textbf{134}, 4126--4142, 2021.
+\bibitem{wang}
+D.~Wang.
+\href{https://arxiv.org/abs/2411.03071}{Multi-dimensional approximate counting}.
+\emph{arXiv:2411.03071}, 2024.
+
 \end{thebibliography}
 
 \end{document}
